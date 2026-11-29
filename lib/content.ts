@@ -19,6 +19,11 @@ export const FIXED_LENGTH_LISTS = new Set([
   "strategy.stages",
   "governance.stats",
   "governance.lenses",
+  /* Dark 50 Band: each item is bound to a chart, rule state, icon or statistic */
+  "dark50.method.steps",
+  "dark50.method.rules",
+  "dark50.why.cards",
+  "dark50.results.stats",
 ]);
 
 const MAX_STRING = 5000;
@@ -31,7 +36,44 @@ const MAX_LIST = 60;
  * version of the schema.
  */
 export function sanitizeContent(input: unknown): LandingContent {
-  return linkServicePages(coerce(input, DEFAULT_CONTENT, "") as LandingContent);
+  const content = coerce(input, DEFAULT_CONTENT, "") as LandingContent;
+  return linkServicePages(upgradeContent(content, storedVersion(input)));
+}
+
+/* Content saved before `schemaVersion` existed counts as version 1 */
+function storedVersion(input: unknown): number {
+  const version = (input as { schemaVersion?: unknown } | null)?.schemaVersion;
+  return typeof version === "number" ? version : 1;
+}
+
+/*
+ * One-time upgrades for stored content written by an older schema. Saved lists
+ * replace the bundled defaults wholesale, so items added to the defaults later
+ * would otherwise never reach the live site. Each step runs only for content
+ * older than its version; once the admin saves, the new version is stored and
+ * any of these items the admin deletes stay deleted.
+ */
+function upgradeContent(content: LandingContent, version: number): LandingContent {
+  if (version >= 2) return content;
+
+  /* v2: Dark 50 Bands menu link, yearly plans, ₹ on every plan price */
+  const hasLink = (href: string) => content.nav.primary.some((link) => link.href === href);
+  const newLinks = DEFAULT_CONTENT.nav.primary.filter((link) => link.href === "/dark-50-bands" && !hasLink(link.href));
+
+  const services = { ...content.services };
+  for (const { key } of SERVICE_ROUTES) {
+    if (key === "raCompliance") continue;
+    const service = services[key];
+    if (!service.plans.length) continue;
+    const yearly = DEFAULT_CONTENT.services[key].plans.find((plan) => plan.name.toLowerCase() === "yearly");
+    const hasYearly = service.plans.some((plan) => plan.name.trim().toLowerCase() === "yearly");
+    const plans = [...service.plans, ...(yearly && !hasYearly ? [yearly] : [])].map((plan) =>
+      /^\d[\d,]*$/.test(plan.price.trim()) ? { ...plan, price: `₹${plan.price.trim()}` } : plan,
+    );
+    services[key] = { ...service, plans };
+  }
+
+  return { ...content, nav: { ...content.nav, primary: [...content.nav.primary, ...newLinks] }, services };
 }
 
 /*

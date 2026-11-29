@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 2,
   "seo": {
     "title": "TRADING MONKS | SEBI Registered Research Analyst - INH000025027",
     "description": "Tradingmonks is a research-driven financial markets platform , focused on equity research, technical analysis and derivatives markets. We combine price action, volume analysis, market structure and disciplined risk management to identify and study market opportunities. Our objective is to make market research more structured, transparent and accessible to traders and investors."
@@ -758,6 +759,16 @@
           "features": "Everything in Quarterly\nMarket structure primers\nOne 1:1 review call per quarter",
           "ctaLabel": "Subscribe half-yearly",
           "highlighted": false
+        },
+        {
+          "name": "Yearly",
+          "badge": "",
+          "price": "₹19,999",
+          "period": "per year",
+          "description": "A full year of the process, across every market cycle.",
+          "features": "Everything in Half-yearly\nAnnual performance review\nPriority 1:1 review calls",
+          "ctaLabel": "Subscribe yearly",
+          "highlighted": false
         }
       ],
       "faq": {
@@ -911,7 +922,7 @@
         {
           "name": "Monthly",
           "badge": "",
-          "price": "2999",
+          "price": "₹2999",
           "period": "per month",
           "description": "Weekly expiry structures for one month.",
           "features": "Hedged NIFTY structures\nMax loss & breakevens per note\nAdjustment updates\nEvent calendar",
@@ -921,7 +932,7 @@
         {
           "name": "Quarterly",
           "badge": "MOST CHOSEN",
-          "price": "6999",
+          "price": "₹6999",
           "period": "per quarter",
           "description": "Full coverage across volatility regimes.",
           "features": "Everything in Monthly\nBANK NIFTY & FINNIFTY coverage\nIV regime filter\nExpiry review reports",
@@ -931,11 +942,21 @@
         {
           "name": "Half-yearly",
           "badge": "",
-          "price": "11999",
+          "price": "₹11999",
           "period": "per 6 months",
           "description": "For serious, process-driven sellers.",
           "features": "Everything in Quarterly\nAdjustment playbook PDF\nOne 1:1 review call per month",
           "ctaLabel": "Subscribe half-yearly",
+          "highlighted": false
+        },
+        {
+          "name": "Yearly",
+          "badge": "",
+          "price": "₹19,999",
+          "period": "per year",
+          "description": "A full year of the process, across every market cycle.",
+          "features": "Everything in Half-yearly\nAnnual performance review\nPriority 1:1 review calls",
+          "ctaLabel": "Subscribe yearly",
           "highlighted": false
         }
       ],
@@ -1110,11 +1131,21 @@
         {
           "name": "Half-yearly",
           "badge": "",
-          "price": "8999",
+          "price": "₹8999",
           "period": "per 6 months",
           "description": "For committed directional traders.",
           "features": "Everything in Quarterly\nOption Greeks primer series\nOne 1:1 review call per quarter",
           "ctaLabel": "Subscribe half-yearly",
+          "highlighted": false
+        },
+        {
+          "name": "Yearly",
+          "badge": "",
+          "price": "₹19,999",
+          "period": "per year",
+          "description": "A full year of the process, across every market cycle.",
+          "features": "Everything in Half-yearly\nAnnual performance review\nPriority 1:1 review calls",
+          "ctaLabel": "Subscribe yearly",
           "highlighted": false
         }
       ],
@@ -1144,6 +1175,179 @@
         "text": "Questions about the research, timing or plans? We reply personally.",
         "button": "Send inquiry"
       }
+    }
+  },
+  "dark50": {
+    "seoTitle": "Dark 50 Band — Trading Monks",
+    "seoDescription": "Dark 50 Band by Trading Monks: a rules-based trend algorithm that waits for price to return to the band, confirms, and acts with risk defined first.",
+    "nav": {
+      "links": [
+        {
+          "label": "How it works",
+          "href": "#method"
+        },
+        {
+          "label": "Why Trading Monks",
+          "href": "#why"
+        },
+        {
+          "label": "Results",
+          "href": "#results"
+        }
+      ],
+      "badge": "SEBI Registered RA",
+      "button": "Request access"
+    },
+    "hero": {
+      "eyebrow": "Proprietary signal engine · Daily timeframe",
+      "title": "Dark 50",
+      "titleHighlight": "Band",
+      "intro": "The market moves in waves. The Band reads the trend, **waits for price to come back to it**, and acts only when price confirms. Every signal has its stop and target set before entry.",
+      "note": "Simulated price data for demonstration · Not live market data · Not a recommendation · Hover the chart · Click a signal to inspect it"
+    },
+    "method": {
+      "eyebrow": "01 — How the Band works",
+      "title": "Three steps.",
+      "titleHighlight": "No guesswork.",
+      "intro": "Most losses come from acting too early or chasing too late. The Band gives every decision the same order: see the trend, wait for confirmation, then act with the risk already defined.",
+      "steps": [
+        {
+          "label": "Step 01",
+          "tag": "OBSERVE",
+          "title": "Observe",
+          "text": "The Band is a 50-day average wrapped in a volatility envelope. When it slopes up, we only look for buys. When price pulls back into it, the candle turns **gold**. A setup is armed."
+        },
+        {
+          "label": "Step 02",
+          "tag": "CONFIRM",
+          "title": "Confirm",
+          "text": "The setup candle's high becomes the trigger. A daily close above it confirms the buy. If price closes through the band, or nothing happens within six sessions, the setup is cancelled."
+        },
+        {
+          "label": "Step 03",
+          "tag": "ACT",
+          "title": "Act",
+          "text": "The stop goes beyond the setup's extreme. The target is twice the risk. Both are fixed before entry, and nothing gets moved afterwards. The trade ends at one level or the other."
+        }
+      ],
+      "walkthroughTitle": "Scrub through one trade",
+      "rulesTitle": "The rulebook",
+      "rules": [
+        {
+          "title": "Trend first",
+          "text": "The Band must be sloping, the 20-day guide must be on the same side, and price must have recently traded fully outside the Band."
+        },
+        {
+          "title": "Wait for the pullback",
+          "text": "Price returns into the Band without closing through it. That candle arms the setup, and its high (or low, for sells) becomes the trigger."
+        },
+        {
+          "title": "Demand confirmation",
+          "text": "A close beyond the trigger within 6 sessions fires the signal. If that doesn't happen, the setup expires."
+        },
+        {
+          "title": "Define risk first",
+          "text": "The stop goes beyond the setup extreme plus a volatility buffer. The target is 2× the risk."
+        },
+        {
+          "title": "Let it resolve",
+          "text": "One position at a time. It exits at the stop or the target. No averaging down, no moving stops."
+        }
+      ],
+      "rulesNote": "Rules shown are for illustration of the method on simulated data."
+    },
+    "why": {
+      "eyebrow": "02 — Why Trading Monks",
+      "title": "Calm is a",
+      "titleHighlight": "process.",
+      "intro": "A monk doesn't chase. We built the Band so the same rules apply on every chart, every day, whatever the headlines are.",
+      "cards": [
+        {
+          "tag": "Discipline",
+          "title": "Rules, not moods.",
+          "text": "Every signal comes from the same written ruleset. No tips, no hunches, no revenge trades after a loss."
+        },
+        {
+          "tag": "Risk-first",
+          "title": "The stop comes before the entry.",
+          "text": "We define what we can lose before we think about what we can make. Every idea carries a fixed stop and a 1:2 reward-to-risk target."
+        },
+        {
+          "tag": "Transparency",
+          "title": "Wins and losses, both on record.",
+          "text": "You can see exactly why a signal fired and where it will exit. A stopped trade is recorded the same way as a winner."
+        },
+        {
+          "tag": "SEBI Registered",
+          "title": "Regulated research.",
+          "text": "Trading Monks is a SEBI-registered Research Analyst, accountable under the SEBI (Research Analysts) Regulations, 2014."
+        }
+      ]
+    },
+    "results": {
+      "eyebrow": "03 — Results",
+      "title": "Measured in risk,",
+      "titleHighlight": "not in hype.",
+      "intro": "Results are measured in R, where 1R is the amount risked on a trade. A 1:2 setup only needs to win more than one trade in three to break even before costs. Everything below is a back-test on simulated data, run live in your browser.",
+      "stats": [
+        {
+          "label": "Signals tested",
+          "sub": "across simulated markets"
+        },
+        {
+          "label": "Win rate",
+          "sub": "break-even ≈ 33%"
+        },
+        {
+          "label": "Avg per trade",
+          "sub": "expectancy before costs"
+        },
+        {
+          "label": "Profit factor",
+          "sub": "gross won ÷ gross lost"
+        },
+        {
+          "label": "Max drawdown",
+          "sub": "deepest peak-to-trough"
+        }
+      ],
+      "chartTitle": "Equity curve",
+      "chartSubtitle": "cumulative R · trade by trade",
+      "rerunButton": "↻ Re-run on new simulated data",
+      "disclaimerTitle": "Past performance does not guarantee future returns; illustrative only.",
+      "disclaimer": "These figures come from applying the Dark 50 Band rules to randomly generated price series. They are not real trades, live recommendations or a forecast. Brokerage, taxes, slippage and gaps are not included. Real results can be materially worse.",
+      "notes": [
+        {
+          "title": "Why R?",
+          "text": "Measuring in R removes position size from the picture and shows the quality of the rules themselves."
+        },
+        {
+          "title": "Why 1:2?",
+          "text": "A 1:2 ratio means a minority of winners can carry the losers. Losing streaks still happen and are part of the plan."
+        },
+        {
+          "title": "Why re-run?",
+          "text": "Every click generates new simulated markets. If an edge only shows up on one dataset, it isn't really an edge."
+        }
+      ]
+    },
+    "closing": {
+      "eyebrow": "Dark 50 Band · Trading Monks",
+      "title": "Trade less.",
+      "titleHighlight": "Trade with reasons.",
+      "text": "Get a walkthrough of the Band on the stocks you follow, along with our full research disclosures.",
+      "primaryButton": "Request a walkthrough",
+      "primaryLink": "/#contact",
+      "secondaryButton": "Revisit the method"
+    },
+    "footer": {
+      "credentials": "SEBI Registered Research Analyst",
+      "membership": "BASL Membership No. 000000",
+      "disclaimers": [
+        "Investments in securities market are subject to market risks. Read all the related documents carefully before investing.",
+        "Registration granted by SEBI, membership of BASL and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.",
+        "All charts and statistics on this page use simulated price data generated in your browser to demonstrate how the Dark 50 Band method works. They do not represent live market data, actual recommendations, or the performance of any security."
+      ]
     }
   }
 }

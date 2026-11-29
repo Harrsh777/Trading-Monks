@@ -1873,20 +1873,6 @@ function Home() {
           </nav>
 
           <div className="tm-header-actions">
-            <button
-              type="button"
-              className="tm-icon-button"
-              aria-label="Replay intro animation"
-              title="Replay intro"
-              onClick={() => {
-                setHeroRevealed(false);
-                setLandingPageArrived(false);
-                setHeroAnimationStarted(false);
-                setShowLoader(true);
-              }}
-            >
-              <span aria-hidden="true">↺</span>
-            </button>
             <a href="#contact" className="tm-header-contact">
               {nav.connectLabel} <Arrow diagonal />
             </a>

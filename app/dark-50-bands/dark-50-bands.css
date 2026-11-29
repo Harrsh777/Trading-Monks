@@ -274,3 +274,7 @@ html:has(.d50){scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 /* Eyebrow dot stays on the first line when the label wraps */
 .d50 .eyebrow{align-items:flex-start}
 .d50 .eyebrow .dot{flex:none;margin-top:5px}
+
+/* **Bold** from the admin editor */
+.d50 .lede strong{color:var(--ivory);font-weight:500}
+.d50 .step p strong{color:var(--gold);font-weight:inherit}

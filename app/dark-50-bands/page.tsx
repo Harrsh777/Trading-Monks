@@ -13,16 +13,16 @@ const serif = Fraunces({
 const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--d50-font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--d50-font-mono" });
 
-export const metadata: Metadata = {
-  title: "Dark 50 Band — Trading Monks",
-  description:
-    "Dark 50 Band by Trading Monks: a rules-based trend algorithm that waits for price to return to the band, confirms, and acts with risk defined first.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { dark50 } = await getContent();
+  return { title: dark50.seoTitle, description: dark50.seoDescription };
+}
 
 export default async function Page() {
-  const { contact } = await getContent();
+  const { contact, dark50 } = await getContent();
   return (
     <Dark50Bands
+      content={dark50}
       registration={contact.registration}
       fontClassName={`${serif.variable} ${sans.variable} ${mono.variable}`}
     />

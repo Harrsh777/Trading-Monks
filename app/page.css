@@ -455,6 +455,12 @@ address {
   border-bottom: 1px solid var(--line);
 }
 
+/* Full-bleed: logo pinned far left, Connect far right, at every width */
+.tm-header .tm-header-inner {
+  max-width: none;
+  padding-inline: clamp(16px, 2.2vw, 36px);
+}
+
 .tm-header-inner {
   display: flex;
   align-items: center;
