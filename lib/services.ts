@@ -9,4 +9,5 @@ export const SERVICE_ROUTES = [
 ] as const;
 
 export type ServiceKey = (typeof SERVICE_ROUTES)[number]["key"];
-export type ServiceContent = LandingContent["services"][ServiceKey];
+export type TradingServiceKey = Exclude<ServiceKey, "raCompliance">;
+export type ServiceContent = LandingContent["services"][TradingServiceKey];

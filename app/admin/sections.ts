@@ -476,14 +476,203 @@ export const SECTIONS: Section[] = [
 
 /* ---- Service pages ------------------------------------------------------ */
 
-const SERVICE_PAGES = [
-  { key: "raCompliance", title: "RA Compliance", url: "/services/ra-compliance" },
+const TRADING_PAGES = [
   { key: "swingTrading", title: "Equity Swing Trading", url: "/services/equity-swing-trading" },
   { key: "optionSelling", title: "Option Selling", url: "/services/option-selling" },
   { key: "optionBuying", title: "Option Buying", url: "/services/option-buying" },
-];
+] as const;
 
-function serviceSection({ key, title, url }: (typeof SERVICE_PAGES)[number]): Section {
+function raComplianceSection(): Section {
+  const p = "services.raCompliance";
+  return {
+    id: "service-raCompliance",
+    group: "Service pages",
+    title: "RA Compliance",
+    description: "SEBI Investor Charter, grievance redressal, rights & responsibilities, and monthly complaint data table.",
+    url: "/services/ra-compliance",
+    blocks: [
+      {
+        kind: "fields",
+        path: p,
+        title: "Card, menu & search engines",
+        fields: [
+          { key: "navLabel", label: "Menu & card label" },
+          { key: "cardTag", label: "Card tag" },
+          { key: "summary", label: "Card summary", type: "textarea" },
+          { key: "seoTitle", label: "Page title" },
+          { key: "seoDescription", label: "Meta description", type: "textarea" },
+        ],
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Investor Charter — Header & Vision/Mission",
+        fields: [
+          { key: "eyebrow", label: "Eyebrow" },
+          { key: "title", label: "Title" },
+          { key: "subtitle", label: "Subtitle" },
+          { key: "visionTitle", label: "Vision heading" },
+          { key: "vision", label: "Vision statement", type: "textarea" },
+          { key: "missionTitle", label: "Mission heading" },
+          { key: "mission", label: "Mission statement", type: "textarea" },
+        ],
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Details of business transacted — heading",
+        fields: [{ key: "businessDetailsTitle", label: "Section title" }],
+      },
+      {
+        kind: "list",
+        path: `${p}.charter.businessDetails`,
+        title: "Details of business transacted",
+        itemName: "item",
+        newItem: "New business transacted detail",
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Services provided — heading",
+        fields: [{ key: "servicesDetailsTitle", label: "Section title" }],
+      },
+      {
+        kind: "list",
+        path: `${p}.charter.servicesDetails`,
+        title: "Details of services provided to investors",
+        itemName: "service",
+        newItem: "New service item",
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Disclosures to clients — heading",
+        fields: [{ key: "disclosuresTitle", label: "Section title" }],
+      },
+      {
+        kind: "list",
+        path: `${p}.charter.disclosures`,
+        title: "Disclosures to clients",
+        itemName: "disclosure",
+        newItem: "New disclosure point",
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Grievance redressal mechanism",
+        fields: [
+          { key: "grievanceTitle", label: "Section title" },
+          { key: "grievanceWaysTitle", label: "Way 1 heading" },
+          { key: "grievanceRaModeTitle", label: "RA mode heading" },
+          { key: "grievanceRaModeText", label: "RA mode text", type: "textarea" },
+          { key: "grievanceScoresTitle", label: "SCORES / RAASB heading" },
+          { key: "grievanceScoresScores", label: "SCORES platform info", type: "textarea" },
+          { key: "grievanceScoresReview", label: "Two level review details", type: "textarea" },
+          { key: "grievanceScoresEmail", label: "RAASB email text" },
+          { key: "grievanceSmartOdrTitle", label: "Way 2 / SMARTODR heading" },
+          { key: "grievanceSmartOdrText", label: "SMARTODR platform details", type: "textarea" },
+          { key: "grievancePhysicalTitle", label: "Physical complaints heading" },
+          { key: "grievancePhysicalText", label: "SEBI Bhavan physical address", type: "textarea" },
+        ],
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Rights of investors — heading",
+        fields: [{ key: "rightsTitle", label: "Section title" }],
+      },
+      {
+        kind: "list",
+        path: `${p}.charter.rights`,
+        title: "Rights of investors",
+        itemName: "right",
+        newItem: "New investor right",
+      },
+      {
+        kind: "fields",
+        path: `${p}.charter`,
+        title: "Responsibilities of investors — headings",
+        fields: [
+          { key: "responsibilitiesTitle", label: "Section title" },
+          { key: "dosTitle", label: "Do's heading" },
+          { key: "dontsTitle", label: "Dont's heading" },
+        ],
+      },
+      {
+        kind: "list",
+        path: `${p}.charter.dos`,
+        title: "Do's for investors",
+        itemName: "do item",
+        newItem: "New Do instruction",
+      },
+      {
+        kind: "list",
+        path: `${p}.charter.donts`,
+        title: "Dont's for investors",
+        itemName: "don't item",
+        newItem: "New Don't instruction",
+      },
+      {
+        kind: "fields",
+        path: `${p}.complaintTable`,
+        title: "Complaint data table — settings",
+        fields: [
+          { key: "title", label: "Table title" },
+          { key: "subtitle", label: "Table period / month subtitle" },
+        ],
+      },
+      {
+        kind: "list",
+        path: `${p}.complaintTable.rows`,
+        title: "Complaint table rows",
+        itemName: "row",
+        summaryKey: "receivedFrom",
+        fields: [
+          { key: "srNo", label: "Sr. No" },
+          { key: "receivedFrom", label: "Received From" },
+          { key: "pendingLastMonth", label: "Pending at end of last month" },
+          { key: "received", label: "Received" },
+          { key: "resolved", label: "Resolved*" },
+          { key: "totalPending", label: "Total Pending" },
+          { key: "pendingOver3Months", label: "Pending complaints > 3 months" },
+          { key: "avgResolutionTime", label: "Average Resolution time^ (in days)" },
+        ],
+        newItem: {
+          srNo: "1",
+          receivedFrom: "New source",
+          pendingLastMonth: "0",
+          received: "0",
+          resolved: "0",
+          totalPending: "0",
+          pendingOver3Months: "0",
+          avgResolutionTime: "0",
+        },
+      },
+      {
+        kind: "list",
+        path: `${p}.complaintTable.notes`,
+        title: "Complaint table footnotes",
+        itemName: "note",
+        newItem: "New footnote",
+      },
+      {
+        kind: "fields",
+        path: `${p}.complaintTable`,
+        title: "Compliance standards — heading",
+        fields: [{ key: "regulatoryStandardsTitle", label: "Section title" }],
+      },
+      {
+        kind: "list",
+        path: `${p}.complaintTable.regulatoryStandards`,
+        title: "Compliance standards / business transacted",
+        itemName: "point",
+        newItem: "New compliance standard",
+      },
+    ],
+  };
+}
+
+function serviceSection({ key, title, url }: (typeof TRADING_PAGES)[number]): Section {
   const p = `services.${key}`;
   return {
     id: `service-${key}`,
@@ -719,5 +908,6 @@ SECTIONS.push(
       },
     ],
   },
-  ...SERVICE_PAGES.map(serviceSection),
+  raComplianceSection(),
+  ...TRADING_PAGES.map(serviceSection),
 );

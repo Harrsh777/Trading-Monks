@@ -247,6 +247,14 @@ function BlockEditor({ block, content, update }: { block: Block; content: Landin
                 <span className="adm-item-index">{String(index + 1).padStart(2, "0")}</span>
                 {block.fields ? (
                   <strong className="adm-item-title">{summary || `Untitled ${block.itemName}`}</strong>
+                ) : String(item ?? "").length > 80 || String(item ?? "").includes("\n") ? (
+                  <textarea
+                    className="adm-input adm-item-inline"
+                    rows={Math.min(6, Math.max(2, Math.ceil(String(item ?? "").length / 80)))}
+                    value={String(item ?? "")}
+                    aria-label={`${block.itemName} ${index + 1}`}
+                    onChange={(event) => update([...base, index], event.target.value)}
+                  />
                 ) : (
                   <input
                     className="adm-input adm-item-inline"

@@ -16,7 +16,7 @@ import {
   useContent,
 } from "../landing-page";
 import type { LandingContent } from "@/lib/content";
-import { SERVICE_ROUTES, type ServiceKey } from "@/lib/services";
+import { SERVICE_ROUTES, type ServiceKey, type TradingServiceKey } from "@/lib/services";
 import "../page.css";
 import "./services.css";
 
@@ -27,7 +27,7 @@ const siteHref = (href: string) => (href.startsWith("#") ? `/${href}` : href);
 /* Shell — header, footer, cursor, scroll progress and reveal choreography     */
 /* -------------------------------------------------------------------------- */
 
-function SiteShell({ current, variant, children }: { current: string; variant: string; children: ReactNode }) {
+export function SiteShell({ current, variant, children }: { current: string; variant: string; children: ReactNode }) {
   const { contact, nav, footer } = useContent();
   const rootRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -848,7 +848,7 @@ const lines = (text: string) => text.split("\n").map((line) => line.trim()).filt
 /* Service detail page                                                        */
 /* -------------------------------------------------------------------------- */
 
-export function ServiceDetail({ content, serviceKey }: { content: LandingContent; serviceKey: ServiceKey }) {
+export function ServiceDetail({ content, serviceKey }: { content: LandingContent; serviceKey: TradingServiceKey }) {
   return (
     <ContentContext.Provider value={content}>
       <ServiceDetailBody serviceKey={serviceKey} />
@@ -856,7 +856,7 @@ export function ServiceDetail({ content, serviceKey }: { content: LandingContent
   );
 }
 
-function ServiceDetailBody({ serviceKey }: { serviceKey: ServiceKey }) {
+function ServiceDetailBody({ serviceKey }: { serviceKey: TradingServiceKey }) {
   const { services } = useContent();
   const service = services[serviceKey];
   const route = SERVICE_ROUTES.find((r) => r.key === serviceKey)!;
@@ -1108,7 +1108,7 @@ function ServicesHubBody() {
           <div className="sv-cards sv-stagger">
             {SERVICE_ROUTES.map(({ slug, key }, i) => {
               const service = services[key];
-              const firstPlan = service.plans[0];
+              const firstPlan = "plans" in service ? (service.plans as { price: string; period: string }[])[0] : undefined;
               return (
                 <a key={slug} href={`/services/${slug}`} className="sv-card">
                   <div className="sv-card-head">
