@@ -130,7 +130,7 @@ export function Dark50Bands({
         </div>
 
         <aside className="panel" id="panel" aria-live="polite">
-          <div className="p-head"><span className="mono">Algorithm state</span><span className="live" id="liveTag"><i></i><span id="liveClock">Live · simulated</span></span></div>
+          <div className="p-head"><span className="mono">Algorithm state</span><span className="live" id="liveTag"><i></i><span id="liveClock"></span></span></div>
           <div className="states" id="states"><span data-s="scan">Scan</span><span data-s="observe">Observe</span><span data-s="confirm">Confirm</span><span data-s="act">Act</span></div>
           <p className="state-note" id="stateNote">Reading the Band…</p>
           <div className="p-sep"></div>

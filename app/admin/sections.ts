@@ -990,6 +990,7 @@ function serviceSection({ key, title, url }: (typeof TRADING_PAGES)[number]): Se
           { key: "titleHighlight", label: "Heading — gold line" },
           { key: "intro", label: "Paragraph", type: "textarea", hint: BOLD_HINT },
           { key: "note", label: "Fine print under the plans", type: "textarea" },
+          { key: "subscribeUrl", label: "Subscribe link (all plans)", hint: "Every plan button on this page opens this link in a new tab. Leave empty to send visitors to the contact form." },
         ],
       },
       {

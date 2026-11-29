@@ -835,6 +835,8 @@ export function ServiceDetail({ content, serviceKey }: { content: LandingContent
 function ServiceDetailBody({ serviceKey }: { serviceKey: TradingServiceKey }) {
   const { services } = useContent();
   const service = services[serviceKey];
+  /* One checkout link per service page, shared by every plan; only http(s) links are used */
+  const subscribeUrl = /^https?:\/\//i.test(service.pricing.subscribeUrl.trim()) ? service.pricing.subscribeUrl.trim() : "";
   const route = SERVICE_ROUTES.find((r) => r.key === serviceKey)!;
   const [inquiry, setInquiry] = useState(service.inquiry);
 
@@ -975,6 +977,17 @@ function ServiceDetailBody({ serviceKey }: { serviceKey: TradingServiceKey }) {
                     </li>
                   ))}
                 </ul>
+                {subscribeUrl ? (
+                  <a
+                    href={subscribeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`tm-button sv-plan-cta ${plan.highlighted ? "" : "tm-button-ghost"}`}
+                  >
+                    <span>{plan.ctaLabel}</span>
+                    <Arrow diagonal />
+                  </a>
+                ) : (
                 <a
                   href="#contact"
                   className={`tm-button sv-plan-cta ${plan.highlighted ? "" : "tm-button-ghost"}`}
@@ -983,6 +996,7 @@ function ServiceDetailBody({ serviceKey }: { serviceKey: TradingServiceKey }) {
                   <span>{plan.ctaLabel}</span>
                   <Arrow diagonal />
                 </a>
+                )}
               </article>
             ))}
           </div>

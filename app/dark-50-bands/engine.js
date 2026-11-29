@@ -426,7 +426,7 @@ export function startDark50Band(root, mono) {
   function tickClock() {
     if (!clockEl) return;
     const s = IST_DATE.format(Date.now()) + ' · ' + IST_TIME.format(Date.now()) + ' IST';
-    if (s !== clockKey) { clockKey = s; clockEl.textContent = H.playing ? 'Live · ' + s : 'Paused · ' + s; }
+    if (s !== clockKey) { clockKey = s; clockEl.textContent = H.playing ? s : 'Paused · ' + s; }
   }
 
   function consumeEvent(e, silent) {
