@@ -91,7 +91,7 @@ html:has(.d50){scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 .d50 .status .pnl{font-family:var(--serif);font-size:24px;font-weight:300;letter-spacing:-.02em}
 .d50 .empty{margin-top:14px;font-size:13px;color:var(--faint)}
 .d50 .log{list-style:none;margin-top:10px;display:flex;flex-direction:column;gap:7px;max-height:142px;overflow:hidden}
-.d50 .log li{display:grid;grid-template-columns:52px 10px 1fr;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);animation:d50-logIn .6s var(--ease)}
+.d50 .log li{display:grid;grid-template-columns:58px 10px 1fr;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);animation:d50-logIn .6s var(--ease)}
 .d50 .log li time{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
 .d50 .log li i{width:6px;height:6px;border-radius:50%;background:var(--faint);transform:translateY(-1px)}
 .d50 .log li.k-setup i{background:var(--gold)}

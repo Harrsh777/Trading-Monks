@@ -154,13 +154,6 @@ export function startDark50Band(root, mono) {
   const fmt = (v, d = 2) => v.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const easeOut = t => 1 - Math.pow(1 - t, 3);
-  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function dateOf(i) { // trading days from 1 Jan 2024, skipping weekends
-    const d = new Date(Date.UTC(2024, 0, 1)); let k = 0;
-    const weeks = Math.floor(i / 5); d.setUTCDate(d.getUTCDate() + weeks * 7); k = i % 5;
-    while (k > 0) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() % 6 !== 0) k--; }
-    return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + (i > 0 && false ? '' : '');
-  }
   function fit(cv) {
     const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
@@ -374,21 +367,70 @@ export function startDark50Band(root, mono) {
   const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   const heroCv = $('#heroCanvas');
 
+  /* Hero showcase: pick the seed with the longest streak of winning trades and
+     replay only that streak. Playback restarts on fresh data before the next
+     losing setup, and earlier losers are dropped from the hero's history. */
+  function heroPick(seed0) {
+    let best = null;
+    for (let k = 0, seed = seed0; k < 80; k++, seed += 97) {
+      const C = genSeries(1500, seed, H.mode, 21500 + (seed % 7) * 230);
+      const A = runBand(C);
+      const sigs = A.signals;
+      const fi = sigs.findIndex(s => s.setupI > 170 && s.R > 0 && (H.mode !== 'up' || s.dir === 1));
+      if (fi < 0) continue;
+      let j = fi; while (j < sigs.length && sigs[j].R > 0) j++;
+      const wins = j - fi, stop = sigs[j];
+      if (!best || wins > best.wins) best = { seed, C, A, first: sigs[fi], wins, endAt: stop ? stop.setupI : C.length - 3 };
+      if (wins >= 6) break;
+    }
+    return best;
+  }
+  function heroClean(A, first) {
+    const drop = new Set(A.signals.filter(s => !(s.R > 0) && s.i < first.i));
+    if (!drop.size) return;
+    A.signals = A.signals.filter(s => !drop.has(s));
+    A.events = A.events.filter(e => !(e.s && drop.has(e.s)));
+    for (const s of drop) for (let i = s.i; i <= (s.exitI ?? s.i); i++) if (A.state[i] === 'trade') A.state[i] = 'scan';
+  }
   function heroReset(newSeed) {
-    H.seed = newSeed != null ? newSeed : (H.seed || 41) + 97;
-    H.C = genSeries(1500, H.seed, H.mode, 21500 + (H.seed % 7) * 230);
-    H.A = runBand(H.C);
-    // open on a winning BUY so the first trade a visitor watches reaches its target
-    const first = H.A.signals.find(s => s.setupI > 170 && s.dir === 1 && s.R > 0) || H.A.signals.find(s => s.setupI > 170);
-    H.cursor = first ? first.setupI - 10 : 180;
+    const pick = heroPick(newSeed != null ? newSeed : (H.seed || 41) + 97);
+    H.seed = pick.seed; H.C = pick.C; H.A = pick.A; H.endAt = pick.endAt;
+    const first = pick.first;
+    heroClean(H.A, first);
+    H.cursor = first.setupI - 10;
+    H.barTime = new Map();
     H.evPtr = 0; H.log = []; H.latest = null; H.confirmAt = -1; H.pin = null; H.pulse.clear();
     while (H.evPtr < H.A.events.length && H.A.events[H.evPtr].i < Math.floor(H.cursor) - 1) consumeEvent(H.A.events[H.evPtr++], true);
     H.yMin = 0; H.yMax = 0; H.fade = 0;
     $('#unpin').hidden = true;
     renderLog(); H.panelKey = '';
   }
+  /* Real wall-clock (IST) stamp for hero bar i. A bar is stamped the first time
+     it is asked for: streaming bars get "now", history is back-dated by the
+     playback rate. Cached so a stamp never changes once shown. */
+  const IST_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const IST_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+  function barMs(i) {
+    let t = H.barTime.get(i);
+    if (t == null) {
+      const closeAt = i + 1; // bar i closes when the cursor reaches i + 1
+      t = Date.now() - Math.max(0, H.cursor - closeAt) * 1000 / (BASE_BPS * H.speed);
+      H.barTime.set(i, t);
+    }
+    return t;
+  }
+  const timeOf = i => IST_TIME.format(barMs(i));
+  const stampOf = i => IST_DATE.format(barMs(i)) + ' · ' + IST_TIME.format(barMs(i));
+  const clockEl = $('#liveClock');
+  let clockKey = '';
+  function tickClock() {
+    if (!clockEl) return;
+    const s = IST_DATE.format(Date.now()) + ' · ' + IST_TIME.format(Date.now()) + ' IST';
+    if (s !== clockKey) { clockKey = s; clockEl.textContent = H.playing ? 'Live · ' + s : 'Paused · ' + s; }
+  }
+
   function consumeEvent(e, silent) {
-    const d = dateOf(e.i);
+    const d = timeOf(e.i);
     let text, kind;
     if (e.type === 'setup') { kind = 'setup'; text = (e.dir === 1 ? 'Pullback into rising Band. Setup armed' : 'Rally into falling Band. Setup armed'); }
     else if (e.type === 'signal') { kind = e.s.dir === 1 ? 'buy' : 'sell'; text = (e.s.dir === 1 ? 'BUY' : 'SELL') + ' confirmed @ ' + fmt(e.s.entry, 1); H.latest = e.s; if (!silent) { H.pulse.set(e.s.i, performance.now()); H.confirmAt = e.i; } }
@@ -418,8 +460,9 @@ export function startDark50Band(root, mono) {
     const dt = Math.min(0.05, (now - (H.last || now)) / 1000); H.last = now;
     if (H.playing && H.visible) {
       H.cursor += dt * BASE_BPS * H.speed;
-      if (H.cursor >= H.C.length - 3) heroReset();
+      if (H.cursor >= H.endAt || H.cursor >= H.C.length - 3) heroReset();
     }
+    tickClock();
     // consume events whose bar has closed
     while (H.evPtr < H.A.events.length && H.A.events[H.evPtr].i <= Math.floor(H.cursor) - 1) consumeEvent(H.A.events[H.evPtr++], false);
     if (!H.visible) return;
@@ -468,7 +511,7 @@ export function startDark50Band(root, mono) {
     const key = i + '|' + st;
     if (tip._k !== key) {
       tip._k = key;
-      tip.innerHTML = `<div class="tt">${dateOf(i)} · ${st}</div>
+      tip.innerHTML = `<div class="tt">${stampOf(i)} · ${st}</div>
         <div class="row"><span>O</span><b>${fmt(c.o, 1)}</b></div><div class="row"><span>H</span><b>${fmt(c.h, 1)}</b></div>
         <div class="row"><span>L</span><b>${fmt(c.l, 1)}</b></div><div class="row"><span>C</span><b>${fmt(c.c, 1)}</b></div>
         <div class="row" style="margin-top:4px"><span>Band</span><b>${tr}</b></div><div class="row"><span>Price</span><b>${pos}</b></div>`;
@@ -516,7 +559,7 @@ export function startDark50Band(root, mono) {
     const stTxt = live.closed ? (sig.R > 0 ? 'Target hit' : 'Stopped out') : 'Open';
     const stCol = live.closed ? (sig.R > 0 ? 'var(--buy)' : 'var(--sell)') : 'var(--gold-hi)';
     $('#sigBody').innerHTML = `
-      <div class="sig-top"><span class="badge ${buy ? 'buy' : 'sell'}">${buy ? '▲ BUY' : '▼ SELL'}</span><span class="mono" style="font-size:10px">NIFTY 50 · SIM</span><span class="sig-date">${dateOf(sig.i)}</span></div>
+      <div class="sig-top"><span class="badge ${buy ? 'buy' : 'sell'}">${buy ? '▲ BUY' : '▼ SELL'}</span><span class="mono" style="font-size:10px">NIFTY 50 · SIM</span><span class="sig-date">${stampOf(sig.i)}</span></div>
       <dl class="lv"><dt>Entry</dt><dd>${fmt(sig.entry)}</dd><dt>Stop-loss</dt><dd class="r">${fmt(sig.sl)}</dd><dt>Target</dt><dd class="g">${fmt(sig.tgt)}</dd><dt>Risk : Reward</dt><dd>1 : ${CFG.rr} · ${fmt(sig.risk, 1)} pts</dd></dl>
       <div class="rbar"><div class="track"></div><div class="mark"></div><div class="dot" style="left:${pos}%"></div>
         <span class="lbl" style="left:0">SL −1R</span><span class="lbl" style="left:33.333%;transform:translateX(-50%)">ENTRY</span><span class="lbl" style="right:0">TGT +${CFG.rr}R</span></div>
