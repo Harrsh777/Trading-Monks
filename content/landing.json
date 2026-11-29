@@ -578,46 +578,6 @@
           },
           {
             "srNo": "4",
-            "receivedFrom": "The Academy, L.A",
-            "pendingLastMonth": "0",
-            "received": "0",
-            "resolved": "0",
-            "totalPending": "0",
-            "pendingOver3Months": "0",
-            "avgResolutionTime": "0"
-          },
-          {
-            "srNo": "5",
-            "receivedFrom": "Bamboo, Santa Barbara",
-            "pendingLastMonth": "0",
-            "received": "0",
-            "resolved": "0",
-            "totalPending": "0",
-            "pendingOver3Months": "0",
-            "avgResolutionTime": "0"
-          },
-          {
-            "srNo": "6",
-            "receivedFrom": "Cheers, Santa Cruz",
-            "pendingLastMonth": "0",
-            "received": "0",
-            "resolved": "0",
-            "totalPending": "0",
-            "pendingOver3Months": "0",
-            "avgResolutionTime": "0"
-          },
-          {
-            "srNo": "7",
-            "receivedFrom": "The Roxy, San Francisco",
-            "pendingLastMonth": "0",
-            "received": "0",
-            "resolved": "0",
-            "totalPending": "0",
-            "pendingOver3Months": "0",
-            "avgResolutionTime": "0"
-          },
-          {
-            "srNo": "8",
             "receivedFrom": "Grand Total",
             "pendingLastMonth": "0",
             "received": "0",
