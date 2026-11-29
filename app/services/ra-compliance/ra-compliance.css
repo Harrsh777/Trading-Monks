@@ -1,6 +1,18 @@
 /* -------------------------------------------------------------------------- */
 /* RA Compliance & Investor Charter Styling                                  */
+/*                                                                            */
+/* Layout rule for this page: every block sits in one left-aligned column     */
+/* inside .tm-container. Headings stack (eyebrow, title, subtitle), and the   */
+/* content below starts on the same left edge as the heading.                 */
 /* -------------------------------------------------------------------------- */
+
+/* Colour aliases used by this page (scoped so other pages are unaffected) */
+.sv-v-ra-compliance {
+  --text: var(--ink);
+  --text-muted: var(--muted);
+}
+
+/* Hero ------------------------------------------------------------------- */
 
 .sv-charter-hero {
   min-height: auto;
@@ -10,15 +22,15 @@
 .sv-charter-badge-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
+  gap: 10px;
+  margin-top: 28px;
 }
 
 .sv-charter-quicknav {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 36px;
+  margin-top: 32px;
 }
 
 .sv-quicknav-pill {
@@ -27,11 +39,11 @@
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 0.82rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--line);
-  transition: all 0.25s ease;
+  border: 1px solid var(--line-strong);
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
   text-decoration: none;
 }
 
@@ -39,7 +51,6 @@
   color: var(--gold-bright);
   border-color: var(--gold-soft);
   background: rgba(214, 181, 116, 0.08);
-  transform: translateY(-2px);
 }
 
 .sv-quicknav-pill.is-highlighted {
@@ -54,30 +65,53 @@
   color: var(--black);
 }
 
-/* Sections */
+/* Sections --------------------------------------------------------------- */
+
 .sv-charter-section {
-  padding: clamp(60px, 8vw, 110px) 0;
-  border-bottom: 1px solid var(--line);
-  position: relative;
+  padding-block: clamp(64px, 8vw, 112px);
 }
 
 .sv-charter-alt {
-  background: rgba(255, 255, 255, 0.012);
+  background: rgba(255, 255, 255, 0.015);
 }
 
-/* Base charter cards */
+/* Single-column section heading: eyebrow, title and subtitle share one edge */
+.sv-charter-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  max-width: 900px;
+  margin-bottom: clamp(36px, 4.5vw, 56px);
+  text-align: left;
+}
+
+.sv-charter-heading .tm-eyebrow {
+  margin-bottom: 18px;
+}
+
+.sv-charter-section .sv-charter-heading h2 {
+  max-width: 26ch;
+  font-size: clamp(30px, 3.4vw, 50px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Base charter card ------------------------------------------------------ */
+
 .sv-charter-card {
   background: rgba(18, 18, 20, 0.7);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  padding: clamp(24px, 3.5vw, 36px);
+  padding: clamp(22px, 3vw, 32px);
   position: relative;
-  transition: border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+  min-width: 0;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .sv-charter-card:hover {
   border-color: var(--gold-soft);
-  transform: translateY(-3px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
@@ -85,58 +119,89 @@
   border-color: rgba(214, 181, 116, 0.3);
 }
 
-/* Vision & Mission */
+.sv-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Vision & Mission ------------------------------------------------------- */
+
 .sv-charter-vm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 28px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 
 .sv-vm-title {
   font-size: clamp(1.4rem, 2.2vw, 1.85rem);
   color: var(--gold);
-  margin: 16px 0 12px;
+  margin: 20px 0 12px;
 }
 
 .sv-vm-text {
+  margin: 0;
   font-size: 1.05rem;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--text);
 }
 
-/* Grid lists (Business Details, Disclosures, Rights) */
-.sv-charter-grid-list {
+/* Numbered ledger (Business details, Disclosures, Rights, Standards) ------ */
+
+.sv-charter-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 48px;
+  border-top: 1px solid var(--line-strong);
 }
 
-.sv-list-item-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.sv-charter-ledger.is-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.sv-card-num {
-  font-size: 1.25rem;
-  font-weight: 700;
+.sv-ledger-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0 16px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line-strong);
+  transition: border-color 0.3s ease;
+}
+
+.sv-ledger-item:hover {
+  border-bottom-color: var(--gold-soft);
+}
+
+.sv-ledger-num {
   color: var(--gold);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
-.sv-list-text {
-  font-size: 0.96rem;
-  line-height: 1.6;
-  color: var(--text-muted);
-}
-
-.sv-list-item-card:hover .sv-list-text {
+.sv-ledger-text {
+  margin: 0;
+  max-width: 82ch;
+  font-size: 1rem;
+  line-height: 1.7;
   color: var(--text);
 }
 
-/* Steps (Services Details) */
+.sv-ledger-text strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Steps (Services details) ----------------------------------------------- */
+
 .sv-charter-step-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 24px;
 }
 
@@ -176,56 +241,32 @@
   color: var(--text);
 }
 
-/* Disclosure cards */
-.sv-disclosure-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+/* Grievance redressal ---------------------------------------------------- */
 
-.sv-disclosure-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 12px;
-}
-
-.sv-disclosure-tag {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  color: var(--gold-soft);
-}
-
-.sv-disclosure-text {
-  font-size: 0.95rem;
-  line-height: 1.65;
-  color: var(--text-muted);
-}
-
-/* Grievance section */
-.sv-grievance-block {
-  margin-bottom: 48px;
+.sv-grievance-block + .sv-grievance-block {
+  margin-top: clamp(40px, 5vw, 56px);
 }
 
 .sv-grievance-level-title {
-  font-size: 1.25rem;
+  max-width: 70ch;
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  line-height: 1.45;
   color: var(--gold);
   margin-bottom: 24px;
-  padding-bottom: 8px;
+  padding-bottom: 14px;
   border-bottom: 1px solid rgba(214, 181, 116, 0.2);
 }
 
 .sv-grievance-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 
 .sv-grievance-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .sv-grievance-badge {
@@ -235,14 +276,15 @@
 }
 
 .sv-grievance-card h4 {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
   color: #fff;
   margin: 0;
 }
 
 .sv-grievance-card p {
   font-size: 0.95rem;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--text-muted);
   margin: 0;
 }
@@ -253,6 +295,7 @@
   border-top: 1px solid var(--line);
   font-size: 0.8rem;
   color: var(--gold-soft);
+  overflow-wrap: anywhere;
 }
 
 .sv-grievance-scores-box {
@@ -261,101 +304,86 @@
   gap: 12px;
 }
 
-.sv-scores-portal,
-.sv-scores-review,
-.sv-scores-email {
+.sv-grievance-card .sv-scores-portal,
+.sv-grievance-card .sv-scores-review,
+.sv-grievance-card .sv-scores-email {
   font-size: 0.92rem;
-  line-height: 1.55;
-  color: var(--text-muted);
+  line-height: 1.6;
 }
 
-.sv-scores-email {
-  color: var(--gold-soft);
+.sv-grievance-card .sv-scores-email {
+  color: var(--gold-bright);
   font-weight: 500;
 }
 
-.sv-physical-address {
-  font-family: var(--font-mono, monospace);
-  font-size: 0.88rem;
-  line-height: 1.65;
-  color: var(--text-muted);
+.sv-grievance-card .sv-physical-address {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  line-height: 1.7;
   background: rgba(0, 0, 0, 0.25);
-  padding: 16px;
+  padding: 16px 18px;
   border-radius: 8px;
   border-left: 2px solid var(--gold);
 }
 
-/* Rights cards */
-.sv-right-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+/* Responsibilities (Do's & Don'ts) --------------------------------------- */
 
-.sv-right-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.85rem;
-}
-
-.sv-right-icon {
-  font-size: 1.1rem;
-}
-
-.sv-right-text {
-  font-size: 0.98rem;
-  line-height: 1.6;
-  color: var(--text);
-}
-
-/* Responsibilities (Do's & Don'ts) */
 .sv-dos-donts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: 28px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
 }
 
 .sv-dos-card {
-  border-color: rgba(34, 197, 94, 0.25);
-  background: linear-gradient(180deg, rgba(34, 197, 94, 0.03) 0%, rgba(18, 18, 20, 0.8) 100%);
+  border-color: rgba(53, 208, 127, 0.25);
+  background: linear-gradient(180deg, rgba(53, 208, 127, 0.03) 0%, rgba(18, 18, 20, 0.8) 100%);
 }
 
 .sv-dos-card:hover {
-  border-color: rgba(34, 197, 94, 0.45);
+  border-color: rgba(53, 208, 127, 0.45);
 }
 
 .sv-donts-card {
-  border-color: rgba(239, 68, 68, 0.25);
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.03) 0%, rgba(18, 18, 20, 0.8) 100%);
+  border-color: rgba(240, 100, 100, 0.25);
+  background: linear-gradient(180deg, rgba(240, 100, 100, 0.03) 0%, rgba(18, 18, 20, 0.8) 100%);
 }
 
 .sv-donts-card:hover {
-  border-color: rgba(239, 68, 68, 0.45);
+  border-color: rgba(240, 100, 100, 0.45);
 }
 
 .sv-dos-head,
 .sv-donts-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px 16px;
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
+  margin-bottom: 8px;
+}
+
+.sv-dos-head .tm-mono,
+.sv-donts-head .tm-mono {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+}
+
+.sv-dos-badge,
+.sv-donts-badge {
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.03em;
 }
 
 .sv-dos-badge {
-  color: #4ade80;
-  font-weight: 700;
-  font-size: 1.3rem;
-  letter-spacing: 0.05em;
+  color: var(--green);
 }
 
 .sv-donts-badge {
-  color: #f87171;
-  font-weight: 700;
-  font-size: 1.3rem;
-  letter-spacing: 0.05em;
+  color: var(--red);
 }
 
 .sv-dos-list,
@@ -363,33 +391,38 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 .sv-do-item,
 .sv-dont-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
   gap: 12px;
-  align-items: flex-start;
-  font-size: 0.94rem;
-  line-height: 1.55;
-  color: var(--text-muted);
+  align-items: baseline;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.sv-do-item:last-child,
+.sv-dont-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.sv-do-icon,
+.sv-dont-icon {
+  font-weight: 700;
+  text-align: center;
 }
 
 .sv-do-icon {
-  color: #4ade80;
-  font-weight: bold;
-  flex-shrink: 0;
-  margin-top: 2px;
+  color: var(--green);
 }
 
 .sv-dont-icon {
-  color: #f87171;
-  font-weight: bold;
-  flex-shrink: 0;
-  margin-top: 2px;
+  color: var(--red);
 }
 
 .sv-do-text,
@@ -397,13 +430,14 @@
   color: var(--text);
 }
 
-/* Link styling inside formatted text */
+/* Links inside formatted text -------------------------------------------- */
+
 .sv-compliance-link {
   color: var(--gold-bright);
   text-decoration: underline;
   text-underline-offset: 3px;
   transition: color 0.2s ease;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .sv-compliance-link:hover {
@@ -411,26 +445,30 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* Complaint Data Table Styling                                               */
+/* Complaint Data Table                                                       */
 /* -------------------------------------------------------------------------- */
 
 .sv-complaint-section {
   background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(214, 181, 116, 0.05), transparent 70%);
 }
 
-.sv-table-subtitle {
-  margin-top: 8px;
-  font-size: 0.9rem;
+.sv-charter-heading .sv-table-subtitle {
+  margin-top: 14px;
+  padding: 0;
+  max-width: none;
+  color: var(--gold);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
 }
 
 .sv-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 12px;
   border: 1px solid rgba(214, 181, 116, 0.25);
   background: rgba(14, 14, 16, 0.85);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-  margin-top: 32px;
 }
 
 .sv-complaint-table {
@@ -438,7 +476,7 @@
   border-collapse: collapse;
   text-align: left;
   font-size: 0.92rem;
-  min-width: 820px;
+  min-width: 860px;
 }
 
 .sv-complaint-table thead {
@@ -450,15 +488,21 @@
   padding: 16px 18px;
   color: var(--gold);
   font-weight: 600;
-  font-size: 0.85rem;
-  letter-spacing: 0.04em;
-  vertical-align: middle;
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  vertical-align: bottom;
   line-height: 1.4;
+  text-align: left;
+}
+
+.sv-complaint-table th:first-child,
+.sv-complaint-table td:first-child {
+  width: 72px;
 }
 
 .sv-complaint-table th.is-numeric,
 .sv-complaint-table td.is-numeric {
-  text-align: center;
+  text-align: right;
 }
 
 .sv-complaint-table tbody tr {
@@ -474,6 +518,11 @@
   padding: 14px 18px;
   color: var(--text);
   vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-complaint-table td.sv-received-from {
+  min-width: 200px;
 }
 
 .sv-received-from strong {
@@ -488,7 +537,8 @@
   font-weight: 700;
 }
 
-.sv-complaint-table tbody tr.is-total-row td {
+.sv-complaint-table tbody tr.is-total-row td,
+.sv-complaint-table tbody tr.is-total-row .sv-received-from strong {
   color: var(--gold-bright);
 }
 
@@ -497,60 +547,56 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 4px;
 }
 
 .sv-table-note {
+  margin: 0;
+  max-width: 110ch;
   font-size: 0.8rem;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--text-muted);
 }
 
-/* Compliance standards below complaints table */
+/* Standards panel below the table ---------------------------------------- */
+
 .sv-regulatory-standards {
-  margin-top: 56px;
-  padding: 36px;
+  margin-top: clamp(40px, 5vw, 56px);
+  padding: clamp(24px, 3vw, 36px);
   border-radius: 12px;
   background: rgba(20, 20, 24, 0.6);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
 }
 
 .sv-standards-title {
   font-size: 1.2rem;
   color: var(--gold);
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
-.sv-standards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 20px;
-}
+/* Responsive ------------------------------------------------------------- */
 
-.sv-standard-item {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  font-size: 0.92rem;
-  line-height: 1.55;
-  color: var(--text-muted);
-}
-
-.sv-standard-item p {
-  margin: 0;
-  color: var(--text);
-}
-
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .sv-charter-vm-grid,
-  .sv-charter-grid-list,
-  .sv-charter-step-grid,
   .sv-grievance-cards,
-  .sv-dos-donts-grid {
-    grid-template-columns: 1fr;
+  .sv-dos-donts-grid,
+  .sv-charter-ledger.is-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .sv-ledger-item {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 0 10px;
+    padding: 18px 0;
   }
 
-  .sv-regulatory-standards {
-    padding: 24px 18px;
+  .sv-ledger-text {
+    font-size: 0.95rem;
+  }
+
+  .sv-quicknav-pill {
+    padding: 7px 13px;
+    font-size: 0.78rem;
   }
 }

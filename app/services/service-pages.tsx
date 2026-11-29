@@ -31,10 +31,8 @@ export function SiteShell({ current, variant, children }: { current: string; var
   const { contact, nav, footer } = useContent();
   const rootRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
-  const moreRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [motionPaused, setMotionPaused] = useState(false);
 
   /* Scroll choreography */
@@ -284,19 +282,17 @@ export function SiteShell({ current, variant, children }: { current: string; var
     };
   }, [motionPaused]);
 
-  /* Menu & dropdown dismissal */
+  /* Menu dismissal */
   useEffect(() => {
-    if (!menuOpen && !moreOpen) return;
+    if (!menuOpen) return;
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       if (menuOpen) menuButtonRef.current?.focus();
       setMenuOpen(false);
-      setMoreOpen(false);
     }
     function onOutside(event: PointerEvent) {
       const target = event.target as HTMLElement;
       if (menuOpen && !target.closest(".tm-header")) setMenuOpen(false);
-      if (moreOpen && !moreRef.current?.contains(target)) setMoreOpen(false);
     }
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onOutside);
@@ -304,7 +300,7 @@ export function SiteShell({ current, variant, children }: { current: string; var
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onOutside);
     };
-  }, [menuOpen, moreOpen]);
+  }, [menuOpen]);
 
   const isCurrent = (href: string) => href === current;
 
@@ -329,27 +325,6 @@ export function SiteShell({ current, variant, children }: { current: string; var
                 {item.label}
               </a>
             ))}
-            <div ref={moreRef} className={`tm-nav-more ${moreOpen ? "is-open" : ""}`}>
-              <button
-                type="button"
-                className="tm-nav-more-toggle"
-                aria-expanded={moreOpen}
-                aria-controls="tm-nav-more-panel"
-                onClick={() => setMoreOpen((v) => !v)}
-              >
-                {nav.moreLabel}
-                <svg viewBox="0 0 12 12" aria-hidden="true">
-                  <path d="M2.5 4.5 6 8l3.5-3.5" />
-                </svg>
-              </button>
-              <div id="tm-nav-more-panel" className="tm-nav-more-panel">
-                {nav.more.map((item, i) => (
-                  <a href={siteHref(item.href)} key={i} onClick={() => setMoreOpen(false)}>
-                    {item.label} <Arrow diagonal />
-                  </a>
-                ))}
-              </div>
-            </div>
           </nav>
 
           <div className="tm-header-actions">

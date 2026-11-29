@@ -349,11 +349,11 @@ address {
 }
 
 .tm-brand-emblem .tm-emblem-path {
-  stroke-width: 2.2;
+  stroke-width: 16;
 }
 
 .tm-brand-emblem .tm-emblem-dot {
-  r: 2.6;
+  r: 10;
 }
 
 /* Brand ----------------------------------------------------------------- */
@@ -369,9 +369,10 @@ address {
 }
 
 .tm-brand-emblem {
-  width: 30px;
-  height: 30px;
-  color: var(--gold);
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--ivory);
 }
 
 .tm-brand-secondary {
@@ -483,8 +484,8 @@ address {
   line-height: 1.6;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
+  font-size: clamp(11.5px, 0.95vw, 13.5px);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
   transition: color 0.3s;
@@ -1338,7 +1339,7 @@ address {
 /* Drawn by default; the scroll choreography hides and re-engraves it */
 .tm-ph-emblem .tm-emblem-path {
   stroke: #475569;
-  stroke-width: 1.8;
+  stroke-width: 10;
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
   will-change: stroke-dashoffset;
@@ -1346,7 +1347,7 @@ address {
 
 .tm-ph-emblem .tm-emblem-visor {
   fill: #334155;
-  fill-opacity: 0.16;
+  fill-opacity: 0.3;
   opacity: 1;
   will-change: opacity;
 }
@@ -1359,7 +1360,7 @@ address {
 
 .tm-ph-emblem .tm-emblem-wedge {
   fill: #475569;
-  fill-opacity: 0.22;
+  fill-opacity: 1;
   opacity: 1;
   will-change: opacity;
 }
@@ -3092,8 +3093,8 @@ a.tm-direct-val:hover {
 }
 
 .tm-footer-brand .tm-brand-emblem {
-  width: 42px;
-  height: 42px;
+  width: 52px;
+  height: 52px;
   filter: drop-shadow(0 2px 10px rgba(214, 181, 116, 0.3));
 }
 

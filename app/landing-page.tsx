@@ -69,11 +69,100 @@ export function Arrow({ diagonal = false }: { diagonal?: boolean }) {
 }
 
 /**
- * Geometric bull-and-monk brand emblem (Trading Monks icon):
- * Half low-poly bull (trading) and half cyber-monk with visor and telemetry dots.
+ * Trading Monks emblem: half low-poly bull, half visored monk.
+ * Traced from the master artwork (public/logo.jpg, 912×912) as centreline
+ * strokes, so the viewBox uses the artwork's own pixel coordinates.
  * Every path carries pathLength="1" so stroke-dashoffset can be animated 1 → 0
  * without measuring path lengths at runtime.
  */
+const EMBLEM_PATHS = [
+  "M 205 138 L 203 146 L 208 168.8",
+  "M 208 168.8 L 205 173 L 209 220 L 229 250 L 234 253 L 237.1 250.9",
+  "M 208 168.8 L 215 173 L 230 215 L 235 220",
+  "M 235 220 L 234 228 L 239 243 L 237.1 250.9",
+  "M 235 220 L 249.7 222.3",
+  "M 249.7 222.3 L 253 219 L 258 219 L 340 229 L 344.3 233.3",
+  "M 249.7 222.3 L 255 231 L 282 245 L 286.2 252",
+  "M 237.1 250.9 L 235 247",
+  "M 237.1 250.9 L 245 268 L 254.7 270.7",
+  "M 254.7 270.7 L 261 264 L 284 256 L 286.2 252",
+  "M 254.7 270.7 L 261 276 L 334 284 L 337 281.8",
+  "M 286.2 252 L 298 254 L 332 273 L 337 281.8",
+  "M 344.3 233.3 L 345 248 L 351 268 L 352 279 L 349.8 282",
+  "M 344.3 233.3 L 353 234 L 392.3 250.3",
+  "M 337 281.8 L 349.8 282",
+  "M 349.8 282 L 357 294.2",
+  "M 357 294.2 L 367 288 L 392 254.8",
+  "M 357 294.2 L 356.8 303",
+  "M 356.8 303 L 287 315 L 267 335 L 265 340",
+  "M 356.8 303 L 357 307.8",
+  "M 392.3 250.3 L 396 247 L 455 248",
+  "M 392.3 250.3 L 392 254.8",
+  "M 357 307.8 L 355 309 L 356.7 353.7",
+  "M 357 307.8 L 366 313 L 375 333 L 382.5 337",
+  "M 392 254.8 L 398 260 L 414 289 L 418 302.8",
+  "M 382.5 337 L 414 304 L 418 302.8",
+  "M 382.5 337 L 381 353.8",
+  "M 382.5 337 L 438 357 L 450.8 357",
+  "M 356.7 353.7 L 345 360 L 336 360 L 267 343 L 265 340",
+  "M 356.7 353.7 L 359 366 L 362.3 369.3",
+  "M 381 353.8 L 377 355 L 362.3 369.3",
+  "M 381 353.8 L 387 358 L 397 379 L 398 390",
+  "M 418 302.8 L 423 306 L 443 345 L 450.7 352.3",
+  "M 455 248 L 508 247 L 531 255 L 547 266 L 564 285 L 574 304 L 582 334 L 583.2 363",
+  "M 455 248 L 455 348 L 450.7 352.3",
+  "M 362.3 369.3 L 362 373.8",
+  "M 362 373.8 L 387 388 L 398 390",
+  "M 362 373.8 L 356 380 L 349 402 L 371.4 426.8",
+  "M 398 390 L 404 395.2",
+  "M 265 340 L 252 343",
+  "M 404 395.2 L 413 392 L 437 375 L 450.7 371.7",
+  "M 404 395.2 L 403.7 406.7",
+  "M 450.8 357 L 450.7 352.3",
+  "M 450.8 357 L 450.7 371.7",
+  "M 403.7 406.7 L 399 410 L 390.7 431.3",
+  "M 403.7 406.7 L 409 411 L 416 445 L 419.4 449.3",
+  "M 450.7 371.7 L 451.7 385.7",
+  "M 371.4 426.8 L 376 425 L 390.7 431.3",
+  "M 371.4 426.8 L 369 428 L 371 435 L 380 446 L 384 447.2",
+  "M 371.4 426.8 L 375 429",
+  "M 451.7 385.7 L 444 392 L 427 444 L 419.4 449.3",
+  "M 451.7 385.7 L 455 389 L 453.7 464.7",
+  "M 390.7 431.3 L 390.7 438.7",
+  "M 390.7 438.7 L 384 447.2",
+  "M 390.7 438.7 L 409 449 L 416 451 L 419.4 449.3",
+  "M 384 447.2 L 395 497 L 403 506",
+  "M 419.4 449.3 L 422 459 L 413 482 L 412 490 L 413.8 492.2",
+  "M 413.8 492.2 L 422 491 L 444 468 L 453.7 464.7",
+  "M 416.3 488.7 L 417 487",
+  "M 416.3 488.7 L 413.8 492.2",
+  "M 413.8 492.2 L 409.8 505",
+  "M 453.7 464.7 L 454.8 509",
+  "M 409.8 505 L 403 506",
+  "M 409.8 505 L 413 509 L 454.8 509",
+  "M 403 506 L 402.7 513.7",
+  "M 402.7 513.7 L 398 519 L 395 551.8 L 421 560 L 425 564",
+  "M 402.7 513.7 L 439 553 L 444.3 564.7",
+  "M 454.8 509 L 455 562 L 451.7 565.3",
+  "M 583.2 363 L 584.3 459.3",
+  "M 583.2 363 L 605 364 L 609 376 L 609 445 L 594 457 L 584.3 459.3",
+  "M 444.3 564.7 L 425 564",
+  "M 444.3 564.7 L 451.7 565.3",
+  "M 425 564 L 418.8 589",
+  "M 451.7 565.3 L 456 572 L 461 573 L 491 571 L 540 528 L 550.7 523.7",
+  "M 418.8 589 L 406 590 L 265 626 L 263 628 L 262 668",
+  "M 418.8 589 L 413 628 L 408 633",
+  "M 584.3 459.3 L 582 492 L 553 517 L 550.7 523.7",
+  "M 550.7 523.7 L 553 527 L 562 585 L 565.3 589.3 L 720 628 L 720 673",
+];
+
+const EMBLEM_VISOR = "M 496 261 L 496 368 L 478 368 L 478 551 L 563 476 L 563 336 L 559 318 L 550 300 L 537 284 L 516 269 Z";
+
+/* Solid shoulder plate (outer outline plus the notch cut out of it, even-odd) */
+const EMBLEM_WEDGE = "M 514 673 L 705 673 L 706 629 L 715 631 L 715 673 L 725 673 L 725 623 L 605 592 L 559 592 L 568 643 Z M 570 595 L 573 594 L 601 601 L 603 603 L 605 623 L 578 638 Z";
+
+const EMBLEM_DOTS = [295, 324, 353];
+
 export function Emblem({
   className = "",
   metallic = false,
@@ -84,49 +173,11 @@ export function Emblem({
   const id = useId();
   const stroke = metallic ? `url(#${id})` : "currentColor";
 
-  const paths = [
-    // Center dividing line
-    "M 95.8 52.2 V 151.0",
-    // Monk helmet outer contour & ear module
-    "M 95.8 52.2 C 117.4 50.0 140.1 70.6 141.2 84.6 L 148.7 84.6 L 148.7 113.8 L 141.2 113.8 C 139.0 125.7 133.6 137.5 127.1 142.9 L 133.6 155.9 L 145.5 168.9",
-    // Nape of neck line
-    "M 133.6 155.9 L 133.6 173.2",
-    // Throat & chest lines
-    "M 95.8 151.0 L 90.4 168.9 L 36.4 168.9 L 36.4 184.0",
-    // Bull Horn outer & inner ridges
-    "M 18.0 16.0 L 25.6 28.4 L 41.8 39.2 L 61.2 45.7 L 78.5 50.0 L 95.8 52.2",
-    "M 18.0 16.0 L 20.2 30.6 L 26.6 40.3 L 41.8 47.9 L 60.1 53.3 L 95.8 52.2",
-    "M 25.6 28.4 L 20.2 30.6 L 31.0 33.8 L 25.6 28.4 L 41.8 39.2 L 31.0 33.8 L 26.6 40.3 L 41.8 39.2",
-    "M 41.8 39.2 L 48.3 41.4 L 26.6 40.3 L 41.8 47.9 L 48.3 41.4 L 61.2 45.7",
-    "M 61.2 45.7 L 68.8 47.9 L 41.8 47.9 L 60.1 53.3 L 68.8 47.9 L 78.5 50.0",
-    // Bull Ear
-    "M 41.8 47.9 L 43.9 57.6 L 33.1 79.2 L 63.4 85.7 L 43.9 57.6",
-    "M 60.1 53.3 L 43.9 57.6",
-    // Forehead & Brow facets
-    "M 78.5 50.0 L 78.5 53.3 L 95.8 52.2 L 78.5 53.3 L 72.0 60.8 L 78.5 50.0",
-    "M 78.5 53.3 L 95.8 66.2 L 83.9 65.2 L 72.0 60.8",
-    "M 43.9 57.6 L 72.0 60.8 L 74.2 74.9 L 60.1 66.2 L 43.9 57.6",
-    "M 74.2 74.9 L 82.8 70.6 L 83.9 65.2 L 82.8 70.6 L 95.8 79.2 L 91.5 79.2 L 82.8 70.6",
-    "M 91.5 79.2 L 95.8 92.2",
-    "M 60.1 66.2 L 62.3 79.2 L 63.4 85.7",
-    // Snout & Bridge facets
-    "M 62.3 79.2 L 62.3 99.7 L 74.2 117.0 L 77.4 139.7 L 90.4 148.3 L 95.8 151.0",
-    "M 62.3 79.2 L 74.2 85.7 L 74.2 74.9 L 74.2 85.7 L 82.8 90.0 L 82.8 70.6",
-    "M 82.8 90.0 L 95.8 92.2 L 91.5 92.2 L 82.8 90.0 L 91.5 92.2 L 95.8 112.7",
-    "M 62.3 99.7 L 74.2 85.7 L 75.3 99.7 L 62.3 99.7 L 75.3 99.7 L 85.0 103.0 L 82.8 90.0",
-    "M 85.0 103.0 L 91.5 92.2 L 91.5 109.5 L 85.0 103.0 L 91.5 109.5 L 95.8 112.7",
-    // Lower Cheek, Muzzle & Jaw facets
-    "M 62.3 99.7 L 80.7 118.1 L 75.3 99.7 L 74.2 117.0 L 80.7 118.1 L 86.1 124.6 L 85.0 103.0",
-    "M 86.1 124.6 L 91.5 109.5 L 86.1 124.6 L 95.8 130.5",
-    "M 74.2 117.0 L 83.9 135.4 L 80.7 118.1 L 77.4 139.7 L 83.9 135.4 L 86.1 124.6",
-    "M 83.9 135.4 L 95.8 130.5 L 95.8 140.8 L 83.9 135.4 L 90.4 148.3 L 95.8 140.8",
-  ];
-
   return (
-    <svg viewBox="0 0 200 200" className={`tm-emblem ${className}`} aria-hidden="true">
+    <svg viewBox="182 125 560 560" className={`tm-emblem ${className}`} aria-hidden="true">
       {metallic && (
         <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="200" y1="135" x2="725" y2="675">
             <stop offset="0" stopColor="#f6e9c4" />
             <stop offset="0.45" stopColor="#d6b574" />
             <stop offset="1" stopColor="#5e4a20" />
@@ -135,34 +186,25 @@ export function Emblem({
       )}
 
       {/* Monk visor faceplate */}
-      <path
-        d="M 95.8 52.2 L 115.2 52.2 L 133.6 61.9 L 136.8 74.9 L 136.8 123.5 L 106.6 151.0 L 95.8 151.0 Z"
-        className="tm-emblem-visor"
-        fill="currentColor"
-        fillOpacity={0.22}
-      />
+      <path d={EMBLEM_VISOR} className="tm-emblem-visor" fill="currentColor" fillOpacity={0.28} />
 
       {/* Visor telemetry dots */}
-      <circle cx="105.5" cy="65.2" r="2.2" fill={stroke} className="tm-emblem-dot" />
-      <circle cx="105.5" cy="74.9" r="2.2" fill={stroke} className="tm-emblem-dot" />
-      <circle cx="105.5" cy="83.5" r="2.2" fill={stroke} className="tm-emblem-dot" />
+      {EMBLEM_DOTS.map((cy) => (
+        <circle key={cy} cx="481" cy={cy} r="8" fill={stroke} className="tm-emblem-dot" />
+      ))}
 
-      {/* Shoulder accent wedge */}
-      <polygon
-        points="133.6,155.9 169.3,164.6 169.3,185.1 116.3,185.1"
-        fill={stroke}
-        className="tm-emblem-wedge"
-      />
+      {/* Shoulder plate */}
+      <path d={EMBLEM_WEDGE} fill={stroke} fillRule="evenodd" className="tm-emblem-wedge" />
 
       {/* Geometric wireframe paths */}
       <g
         fill="none"
         stroke={stroke}
-        strokeWidth={metallic ? 2.0 : 1.4}
+        strokeWidth={11}
         strokeLinejoin="round"
         strokeLinecap="round"
       >
-        {paths.map((d) => (
+        {EMBLEM_PATHS.map((d) => (
           <path key={d} d={d} pathLength="1" className="tm-emblem-path" />
         ))}
       </g>
@@ -1262,9 +1304,7 @@ function Home() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [inquiry, setInquiry] = useState(contactSection.inquiryTypes[0] ?? "");
-  const moreRef = useRef<HTMLDivElement>(null);
   const [motionPaused, setMotionPaused] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [heroRevealed, setHeroRevealed] = useState(false);
@@ -1854,30 +1894,9 @@ function Home() {
     };
   }, [menuOpen]);
 
-  /* "More" dropdown dismissal */
-  useEffect(() => {
-    if (!moreOpen) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMoreOpen(false);
-        moreRef.current?.querySelector("button")?.focus();
-      }
-    }
-    function onOutside(event: PointerEvent) {
-      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
-    }
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onOutside);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onOutside);
-    };
-  }, [moreOpen]);
-
   function followNav(item: NavItem) {
     if (item.inquiry) setInquiry(item.inquiry);
     setMenuOpen(false);
-    setMoreOpen(false);
   }
 
   return (
@@ -1910,27 +1929,6 @@ function Home() {
               </a>
             ))}
 
-            <div ref={moreRef} className={`tm-nav-more ${moreOpen ? "is-open" : ""}`}>
-              <button
-                type="button"
-                className="tm-nav-more-toggle"
-                aria-expanded={moreOpen}
-                aria-controls="tm-nav-more-panel"
-                onClick={() => setMoreOpen((v) => !v)}
-              >
-                {nav.moreLabel}
-                <svg viewBox="0 0 12 12" aria-hidden="true">
-                  <path d="M2.5 4.5 6 8l3.5-3.5" />
-                </svg>
-              </button>
-              <div id="tm-nav-more-panel" className="tm-nav-more-panel">
-                {nav.more.map((item, i) => (
-                  <a href={item.href} key={i} onClick={() => setMoreOpen(false)}>
-                    {item.label} <Arrow diagonal />
-                  </a>
-                ))}
-              </div>
-            </div>
           </nav>
 
           <div className="tm-header-actions">

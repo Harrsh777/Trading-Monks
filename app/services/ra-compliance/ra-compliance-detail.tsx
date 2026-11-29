@@ -131,7 +131,7 @@ function RaComplianceDetailBody() {
       {/* 1. Vision & Mission Section */}
       <section id="vision" className="sv-section sv-charter-section">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>CORE PURPOSE</Eyebrow>
             <h2>Vision &amp; Mission</h2>
           </div>
@@ -161,26 +161,26 @@ function RaComplianceDetailBody() {
       {/* 2. Details of business transacted */}
       <section id="business" className="sv-section sv-charter-section sv-charter-alt">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>RESEARCH GOVERNANCE</Eyebrow>
             <h2>{charter.businessDetailsTitle}</h2>
           </div>
 
-          <div className="sv-charter-grid-list sv-stagger">
+          <ol className="sv-charter-ledger sv-stagger">
             {charter.businessDetails.map((detail: string, index: number) => (
-              <div key={index} className="sv-charter-card sv-list-item-card">
-                <span className="tm-mono tm-gold sv-card-num">{String(index + 1).padStart(2, "0")}</span>
-                <p className="sv-list-text"><FormattedText text={detail} /></p>
-              </div>
+              <li key={index} className="sv-ledger-item">
+                <span className="tm-mono sv-ledger-num">{String(index + 1).padStart(2, "0")}</span>
+                <p className="sv-ledger-text"><FormattedText text={detail} /></p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       {/* 3. Details of services provided to investors */}
       <section id="services" className="sv-section sv-charter-section">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>CLIENT SERVICES</Eyebrow>
             <h2>{charter.servicesDetailsTitle}</h2>
           </div>
@@ -202,29 +202,26 @@ function RaComplianceDetailBody() {
       {/* 4. Disclosure to Clients */}
       <section id="disclosures" className="sv-section sv-charter-section sv-charter-alt">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>TRANSPARENCY &amp; ETHICS</Eyebrow>
             <h2>{charter.disclosuresTitle}</h2>
           </div>
 
-          <div className="sv-charter-grid-list sv-stagger">
+          <ol className="sv-charter-ledger sv-stagger">
             {charter.disclosures.map((disc: string, index: number) => (
-              <div key={index} className="sv-charter-card sv-disclosure-card">
-                <div className="sv-disclosure-head">
-                  <span className="tm-mono tm-gold">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="sv-disclosure-tag tm-mono">MANDATORY DISCLOSURE</span>
-                </div>
-                <p className="sv-disclosure-text"><FormattedText text={disc} /></p>
-              </div>
+              <li key={index} className="sv-ledger-item">
+                <span className="tm-mono sv-ledger-num">{String(index + 1).padStart(2, "0")}</span>
+                <p className="sv-ledger-text"><FormattedText text={disc} /></p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       {/* 5. Grievance Redressal Mechanism */}
       <section id="grievance" className="sv-section sv-charter-section">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>RESOLUTION PROCESS</Eyebrow>
             <h2>{charter.grievanceTitle}</h2>
           </div>
@@ -283,29 +280,26 @@ function RaComplianceDetailBody() {
       {/* 6. Rights of Investors */}
       <section id="rights" className="sv-section sv-charter-section sv-charter-alt">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>PROTECTION &amp; PRIVILEGES</Eyebrow>
             <h2>{charter.rightsTitle}</h2>
           </div>
 
-          <div className="sv-charter-grid-list sv-stagger">
+          <ol className="sv-charter-ledger is-two-col sv-stagger">
             {charter.rights.map((right: string, index: number) => (
-              <div key={index} className="sv-charter-card sv-right-card">
-                <div className="sv-right-head">
-                  <span className="tm-mono tm-gold">RIGHT {String(index + 1).padStart(2, "0")}</span>
-                  <span className="sv-right-icon">🛡️</span>
-                </div>
-                <p className="sv-right-text"><FormattedText text={right} /></p>
-              </div>
+              <li key={index} className="sv-ledger-item">
+                <span className="tm-mono sv-ledger-num">{String(index + 1).padStart(2, "0")}</span>
+                <p className="sv-ledger-text"><FormattedText text={right} /></p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       {/* 7. Expectations from the investors (Responsibilities) */}
       <section id="responsibilities" className="sv-section sv-charter-section">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>INVESTOR RESPONSIBILITIES</Eyebrow>
             <h2>{charter.responsibilitiesTitle}</h2>
           </div>
@@ -349,7 +343,7 @@ function RaComplianceDetailBody() {
       {/* 8. Complaint Data to be displayed by RAs (TABLE) */}
       <section id="complaints" className="sv-section sv-charter-section sv-complaint-section">
         <div className="tm-container">
-          <div className="tm-section-heading sv-heading tm-reveal">
+          <div className="sv-heading sv-charter-heading tm-reveal">
             <Eyebrow>MONTHLY REGULATORY COMPLIANCE</Eyebrow>
             <h2>{complaintTable.title}</h2>
             {complaintTable.subtitle && (
@@ -408,14 +402,14 @@ function RaComplianceDetailBody() {
           {complaintTable.regulatoryStandards.length > 0 && (
             <div className="sv-regulatory-standards tm-reveal">
               <h3 className="sv-standards-title">{complaintTable.regulatoryStandardsTitle}</h3>
-              <div className="sv-standards-grid sv-stagger">
+              <ol className="sv-charter-ledger is-two-col sv-stagger">
                 {complaintTable.regulatoryStandards.map((std: string, idx: number) => (
-                  <div key={idx} className="sv-standard-item">
-                    <span className="tm-mono tm-gold">{String(idx + 1).padStart(2, "0")}</span>
-                    <p><FormattedText text={std} /></p>
-                  </div>
+                  <li key={idx} className="sv-ledger-item">
+                    <span className="tm-mono sv-ledger-num">{String(idx + 1).padStart(2, "0")}</span>
+                    <p className="sv-ledger-text"><FormattedText text={std} /></p>
+                  </li>
                 ))}
-              </div>
+              </ol>
             </div>
           )}
         </div>
