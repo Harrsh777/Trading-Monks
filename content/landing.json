@@ -797,9 +797,9 @@
       "summary": "Hedged, premium-collection research on index options with defined maximum loss on every structure.",
       "inquiry": "Option selling research",
       "seoTitle": "Option Selling Research | Trading Monks",
-      "seoDescription": "Hedged option selling research on NIFTY and BANK NIFTY — defined-risk structures, adjustment rules and margin planning from a SEBI Registered Research Analyst.",
+      "seoDescription": "Hedged option selling research on NIFTY  — defined-risk structures, adjustment rules and margin planning from a SEBI Registered Research Analyst.",
       "hero": {
-        "eyebrow": "SERVICE 03 · OPTION SELLING RESEARCH",
+        "eyebrow": "NIFTY/SENSEX OPTION SELLING RESEARCH",
         "title": "Time decays.",
         "titleHighlight": "Discipline compounds.",
         "intro": "Hedged premium-selling research on index options — every structure published with its **maximum loss defined** before entry.",
@@ -817,7 +817,7 @@
           "label": "Index expiry coverage"
         },
         {
-          "value": "Pre-set",
+          "value": "Pre-Defined",
           "label": "Adjustment & exit rules"
         }
       ],
@@ -915,7 +915,7 @@
         {
           "name": "Monthly",
           "badge": "",
-          "price": "₹6,999",
+          "price": "2999",
           "period": "per month",
           "description": "Weekly expiry structures for one month.",
           "features": "Hedged NIFTY structures\nMax loss & breakevens per note\nAdjustment updates\nEvent calendar",
@@ -925,7 +925,7 @@
         {
           "name": "Quarterly",
           "badge": "MOST CHOSEN",
-          "price": "₹17,999",
+          "price": "6999",
           "period": "per quarter",
           "description": "Full coverage across volatility regimes.",
           "features": "Everything in Monthly\nBANK NIFTY & FINNIFTY coverage\nIV regime filter\nExpiry review reports",
@@ -935,7 +935,7 @@
         {
           "name": "Half-yearly",
           "badge": "",
-          "price": "₹32,999",
+          "price": "11999",
           "period": "per 6 months",
           "description": "For serious, process-driven sellers.",
           "features": "Everything in Quarterly\nAdjustment playbook PDF\nOne 1:1 review call per month",
@@ -949,11 +949,11 @@
         "items": [
           {
             "question": "What capital is required?",
-            "answer": "Hedged index structures need the margin your broker specifies, which varies with the structure. Check with your broker before subscribing."
+            "answer": "You should have enough capital to trade a pair of lot which is around 2.3L which will be great, if you could have 2 then it will be Best"
           },
           {
             "question": "Do you recommend naked option selling?",
-            "answer": "No. Every structure we publish is hedged so that the maximum loss is known in advance."
+            "answer": "Yes, but almost 90% of our Trades are Hedged, sometime depending upon the market condition we do give Naked Trades. You just have to follow what is being given to you. "
           },
           {
             "question": "What if I miss an adjustment update?",
