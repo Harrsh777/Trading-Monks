@@ -736,7 +736,7 @@
         {
           "name": "Monthly",
           "badge": "",
-          "price": "₹4,999",
+          "price": "₹2999",
           "period": "per month",
           "description": "Try the research process for a month.",
           "features": "4–8 swing research views\nEntry, invalidation & targets\nLive follow-up updates\nWeekly watchlist",
@@ -746,7 +746,7 @@
         {
           "name": "Quarterly",
           "badge": "BEST VALUE",
-          "price": "₹12,999",
+          "price": "₹7499",
           "period": "per quarter",
           "description": "The full process across market cycles.",
           "features": "Everything in Monthly\nPosition-sizing guidance\nMonthly performance log\nPriority query support",
@@ -756,7 +756,7 @@
         {
           "name": "Half-yearly",
           "badge": "",
-          "price": "₹22,999",
+          "price": "₹9999",
           "period": "per 6 months",
           "description": "For committed, long-horizon participants.",
           "features": "Everything in Quarterly\nMarket structure primers\nOne 1:1 review call per quarter",
