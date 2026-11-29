@@ -145,7 +145,7 @@ export function Dark50Bands({
 
         <div className="controls" id="controls">
           <div className="seg" role="group" aria-label="Market scenario">
-            <button className="on" data-mode="mixed">Mixed</button><button data-mode="up">Uptrend</button><button data-mode="down">Downtrend</button><button data-mode="range">Choppy</button>
+            <button data-mode="mixed">Mixed</button><button className="on" data-mode="up">Uptrend</button><button data-mode="down">Downtrend</button><button data-mode="range">Choppy</button>
           </div>
           <div className="seg" role="group" aria-label="Playback">
             <button className="icon" id="playBtn" aria-label="Pause"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="1" width="3" height="10"/><rect x="7" y="1" width="3" height="10"/></svg></button>

@@ -369,7 +369,7 @@ export function startDark50Band(root, mono) {
   /* ============================================================
      HERO — live streaming chart
      ============================================================ */
-  const H = { mode: 'mixed', speed: 2, playing: true, layers: { band: true, guide: true, levels: true, setups: true }, pulse: new Map(), pin: null, mouse: null, rect: null, step: 10, yMin: 0, yMax: 1, visible: true, last: 0 };
+  const H = { mode: 'up', speed: 2, playing: true, layers: { band: true, guide: true, levels: true, setups: true }, pulse: new Map(), pin: null, mouse: null, rect: null, step: 10, yMin: 0, yMax: 1, visible: true, last: 0 };
   const BASE_BPS = 3.2; // bars per second at 1×
   const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   const heroCv = $('#heroCanvas');
@@ -378,7 +378,8 @@ export function startDark50Band(root, mono) {
     H.seed = newSeed != null ? newSeed : (H.seed || 41) + 97;
     H.C = genSeries(1500, H.seed, H.mode, 21500 + (H.seed % 7) * 230);
     H.A = runBand(H.C);
-    const first = H.A.signals.find(s => s.setupI > 170);
+    // open on a winning BUY so the first trade a visitor watches reaches its target
+    const first = H.A.signals.find(s => s.setupI > 170 && s.dir === 1 && s.R > 0) || H.A.signals.find(s => s.setupI > 170);
     H.cursor = first ? first.setupI - 10 : 180;
     H.evPtr = 0; H.log = []; H.latest = null; H.confirmAt = -1; H.pin = null; H.pulse.clear();
     while (H.evPtr < H.A.events.length && H.A.events[H.evPtr].i < Math.floor(H.cursor) - 1) consumeEvent(H.A.events[H.evPtr++], true);
