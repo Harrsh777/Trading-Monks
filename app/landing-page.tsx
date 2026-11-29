@@ -70,98 +70,50 @@ export function Arrow({ diagonal = false }: { diagonal?: boolean }) {
 
 /**
  * Trading Monks emblem: half low-poly bull, half visored monk.
- * Traced from the master artwork (public/logo.jpg, 912×912) as centreline
- * strokes, so the viewBox uses the artwork's own pixel coordinates.
- * Every path carries pathLength="1" so stroke-dashoffset can be animated 1 → 0
- * without measuring path lengths at runtime.
+ * Traced 1:1 from the master artwork (public/logo.jpg, 912×912), so the viewBox
+ * uses the artwork's own pixel coordinates.
+ *
+ * - EMBLEM_OUTLINES are the exact edges of the white artwork (outer silhouette,
+ *   every facet hole and the three visor dots). Filled together with even-odd
+ *   they reproduce the logo exactly.
+ * - The same outlines are also stroked as hairlines carrying pathLength="1", so
+ *   the scroll choreography can engrave them (stroke-dashoffset 1 → 0) before
+ *   the solid artwork fades in. They are hidden wherever the emblem is static.
  */
-const EMBLEM_PATHS = [
-  "M 205 138 L 203 146 L 208 168.8",
-  "M 208 168.8 L 205 173 L 209 220 L 229 250 L 234 253 L 237.1 250.9",
-  "M 208 168.8 L 215 173 L 230 215 L 235 220",
-  "M 235 220 L 234 228 L 239 243 L 237.1 250.9",
-  "M 235 220 L 249.7 222.3",
-  "M 249.7 222.3 L 253 219 L 258 219 L 340 229 L 344.3 233.3",
-  "M 249.7 222.3 L 255 231 L 282 245 L 286.2 252",
-  "M 237.1 250.9 L 235 247",
-  "M 237.1 250.9 L 245 268 L 254.7 270.7",
-  "M 254.7 270.7 L 261 264 L 284 256 L 286.2 252",
-  "M 254.7 270.7 L 261 276 L 334 284 L 337 281.8",
-  "M 286.2 252 L 298 254 L 332 273 L 337 281.8",
-  "M 344.3 233.3 L 345 248 L 351 268 L 352 279 L 349.8 282",
-  "M 344.3 233.3 L 353 234 L 392.3 250.3",
-  "M 337 281.8 L 349.8 282",
-  "M 349.8 282 L 357 294.2",
-  "M 357 294.2 L 367 288 L 392 254.8",
-  "M 357 294.2 L 356.8 303",
-  "M 356.8 303 L 287 315 L 267 335 L 265 340",
-  "M 356.8 303 L 357 307.8",
-  "M 392.3 250.3 L 396 247 L 455 248",
-  "M 392.3 250.3 L 392 254.8",
-  "M 357 307.8 L 355 309 L 356.7 353.7",
-  "M 357 307.8 L 366 313 L 375 333 L 382.5 337",
-  "M 392 254.8 L 398 260 L 414 289 L 418 302.8",
-  "M 382.5 337 L 414 304 L 418 302.8",
-  "M 382.5 337 L 381 353.8",
-  "M 382.5 337 L 438 357 L 450.8 357",
-  "M 356.7 353.7 L 345 360 L 336 360 L 267 343 L 265 340",
-  "M 356.7 353.7 L 359 366 L 362.3 369.3",
-  "M 381 353.8 L 377 355 L 362.3 369.3",
-  "M 381 353.8 L 387 358 L 397 379 L 398 390",
-  "M 418 302.8 L 423 306 L 443 345 L 450.7 352.3",
-  "M 455 248 L 508 247 L 531 255 L 547 266 L 564 285 L 574 304 L 582 334 L 583.2 363",
-  "M 455 248 L 455 348 L 450.7 352.3",
-  "M 362.3 369.3 L 362 373.8",
-  "M 362 373.8 L 387 388 L 398 390",
-  "M 362 373.8 L 356 380 L 349 402 L 371.4 426.8",
-  "M 398 390 L 404 395.2",
-  "M 265 340 L 252 343",
-  "M 404 395.2 L 413 392 L 437 375 L 450.7 371.7",
-  "M 404 395.2 L 403.7 406.7",
-  "M 450.8 357 L 450.7 352.3",
-  "M 450.8 357 L 450.7 371.7",
-  "M 403.7 406.7 L 399 410 L 390.7 431.3",
-  "M 403.7 406.7 L 409 411 L 416 445 L 419.4 449.3",
-  "M 450.7 371.7 L 451.7 385.7",
-  "M 371.4 426.8 L 376 425 L 390.7 431.3",
-  "M 371.4 426.8 L 369 428 L 371 435 L 380 446 L 384 447.2",
-  "M 371.4 426.8 L 375 429",
-  "M 451.7 385.7 L 444 392 L 427 444 L 419.4 449.3",
-  "M 451.7 385.7 L 455 389 L 453.7 464.7",
-  "M 390.7 431.3 L 390.7 438.7",
-  "M 390.7 438.7 L 384 447.2",
-  "M 390.7 438.7 L 409 449 L 416 451 L 419.4 449.3",
-  "M 384 447.2 L 395 497 L 403 506",
-  "M 419.4 449.3 L 422 459 L 413 482 L 412 490 L 413.8 492.2",
-  "M 413.8 492.2 L 422 491 L 444 468 L 453.7 464.7",
-  "M 416.3 488.7 L 417 487",
-  "M 416.3 488.7 L 413.8 492.2",
-  "M 413.8 492.2 L 409.8 505",
-  "M 453.7 464.7 L 454.8 509",
-  "M 409.8 505 L 403 506",
-  "M 409.8 505 L 413 509 L 454.8 509",
-  "M 403 506 L 402.7 513.7",
-  "M 402.7 513.7 L 398 519 L 395 551.8 L 421 560 L 425 564",
-  "M 402.7 513.7 L 439 553 L 444.3 564.7",
-  "M 454.8 509 L 455 562 L 451.7 565.3",
-  "M 583.2 363 L 584.3 459.3",
-  "M 583.2 363 L 605 364 L 609 376 L 609 445 L 594 457 L 584.3 459.3",
-  "M 444.3 564.7 L 425 564",
-  "M 444.3 564.7 L 451.7 565.3",
-  "M 425 564 L 418.8 589",
-  "M 451.7 565.3 L 456 572 L 461 573 L 491 571 L 540 528 L 550.7 523.7",
-  "M 418.8 589 L 406 590 L 265 626 L 263 628 L 262 668",
-  "M 418.8 589 L 413 628 L 408 633",
-  "M 584.3 459.3 L 582 492 L 553 517 L 550.7 523.7",
-  "M 550.7 523.7 L 553 527 L 562 585 L 565.3 589.3 L 720 628 L 720 673",
+const EMBLEM_OUTLINES = [
+  "M 197.8 137.5 L 204 221.2 L 242.2 278 L 244.8 279.5 L 343.5 291 L 348.5 292.5 L 349 298.2 L 348 299.2 L 285.2 310.5 L 250.5 344.2 L 344.8 367.8 L 347 367.5 L 352.5 361 L 354 360.8 L 355 373.2 L 341.8 402.8 L 379 454 L 394.5 512.5 L 390 555.5 L 418.2 565.2 L 419.5 566.5 L 417 581 L 415.5 583 L 258.5 623 L 258 673.5 L 268.5 673.5 L 268.5 632 L 269.8 630.8 L 413.5 594.5 L 414 596 L 406.5 634.5 L 407 635.2 L 416.5 635.2 L 418.8 627.2 L 429.8 570 L 431.2 569.8 L 460 579.8 L 462.8 578.5 L 491 578.2 L 547.2 529.8 L 548.8 533 L 567.8 643.5 L 566 645.2 L 514.5 673.8 L 705.8 673.8 L 705.8 630.2 L 706.5 629.2 L 714 630.8 L 715.2 631.8 L 715.2 673.5 L 725.5 673.8 L 725.2 623 L 574.5 584.8 L 567.8 582.2 L 557.2 522 L 558.5 519.8 L 588.5 494.2 L 589.2 466.8 L 614.5 450.2 L 614.5 371.8 L 612.2 364.2 L 608 360 L 604.2 358.8 L 589 358.2 L 588.5 344.2 L 586.5 328.2 L 581 307.8 L 576.5 296.5 L 571.8 287.8 L 559.2 270.8 L 549.2 261.5 L 540 254.8 L 527.2 248 L 511.2 242.8 L 384.2 242.5 L 341 224 L 236.2 212.5 L 235 211.2 L 207.8 136 L 206.8 135.5 Z",
+  "M 211.2 176.2 L 227 218.8 L 226.8 223.5 L 235 245.8 L 235 248 L 233.8 247.2 L 214 217.5 L 210.8 180.2 Z",
+  "M 256.8 225.5 L 258.2 225 L 336 233.8 L 337.5 235.5 L 347.2 274.8 L 345.8 275.5 Z",
+  "M 240 229.2 L 241.8 229.2 L 281.2 251.8 L 252.5 263 L 249 255.5 Z",
+  "M 349.5 238.8 L 385.2 254.2 L 361.5 287 L 359.8 283.2 L 348.8 239.5 Z",
+  "M 400.8 252.8 L 450.2 253.2 L 449.8 344.2 L 400.2 253.8 Z",
+  "M 461 252.8 L 508.8 252.8 L 519 255.8 L 528.8 260.2 L 542 269 L 553.2 279.8 L 559.8 288 L 568.8 304.5 L 574.8 322.8 L 578 341.5 L 578.8 353.8 L 578.8 488.5 L 497 559.5 L 485.8 568.2 L 462.5 568.2 L 461.2 567.5 Z",
+  "M 262.5 270.5 L 293.8 258.5 L 330 278.5 L 326.5 279 L 268 272 Z",
+  "M 393.2 262.2 L 412.8 298.5 L 380.2 330.2 L 365.8 299.2 L 390.8 264.5 Z",
+  "M 478.8 287 L 476.2 288.2 L 473.8 292 L 473.8 297.5 L 477.5 301.8 L 483.2 302.2 L 487.5 299.5 L 489 295.8 L 488.8 292.2 L 486 288.2 L 483.2 287 Z",
+  "M 392 333.5 L 417.2 308.8 L 418.2 308.8 L 441.8 352.8 L 392.5 335 Z",
+  "M 353 344.8 L 343.5 356 L 328 353 L 271.5 338.5 L 290.8 319.8 L 349.5 309.2 Z",
+  "M 361.2 315.2 L 376.2 347 L 365.5 361.8 L 364.2 359.8 L 360.8 319.2 Z",
+  "M 479.5 316 L 475 318.8 L 473.2 324.8 L 475.8 329.8 L 478 331.2 L 482.5 331.8 L 485.8 330.5 L 488.8 326.2 L 489 322.8 L 486.2 317.5 L 483 316 Z",
+  "M 386.5 344.5 L 388 344 L 442 364 L 443 365.5 L 407.5 389.5 Z",
+  "M 477.8 345.8 L 473.8 349.8 L 473.5 355 L 476.8 359.8 L 479.2 360.8 L 483.2 360.8 L 487.8 357.5 L 488.8 355.5 L 488.8 350.5 L 486 346.8 L 483 345.2 Z",
+  "M 381.2 358.5 L 393.5 384 L 392.8 385.2 L 370.5 373 L 373.2 368.2 Z",
+  "M 602.2 369 L 603.5 370 L 604.2 372.8 L 604.2 444.2 L 597.2 449.5 L 589.5 453.8 L 588.8 452.8 L 589 369.5 Z",
+  "M 444 377.8 L 444.5 378.8 L 423.8 439.5 L 422.2 440.8 L 411.8 400 Z",
+  "M 363 381.2 L 397.2 399.8 L 388.5 426.2 L 354.8 399.5 Z",
+  "M 450.5 393.2 L 451 455.5 L 417.2 489 L 417.8 486.2 L 427.5 465 L 427.5 459.2 Z",
+  "M 404.2 414 L 412.5 444 L 412 445.2 L 397.5 433.5 Z",
+  "M 374 428.8 L 384.5 436.8 L 385 438.5 L 383.5 441.8 L 374.5 430.8 Z",
+  "M 394.2 444.8 L 416.5 463.2 L 401.5 497.5 L 390 455.2 L 393 445.8 Z",
+  "M 450.5 470.2 L 451 503.5 L 450.2 504.2 L 418.2 504 L 418 503 Z",
+  "M 412.5 514.5 L 450.2 514.5 L 451 515.2 L 450.5 558.2 L 411.8 515.2 Z",
+  "M 404 523.2 L 405.8 524 L 438.2 560.2 L 437.8 561 L 401.2 548.2 Z",
+  "M 570.5 595.2 L 571.5 594.5 L 602.2 602.5 L 605 623.5 L 578.2 638.2 Z",
 ];
 
-const EMBLEM_VISOR = "M 496 261 L 496 368 L 478 368 L 478 551 L 563 476 L 563 336 L 559 318 L 550 300 L 537 284 L 516 269 Z";
+const EMBLEM_BODY = EMBLEM_OUTLINES.join(" ");
 
-/* Solid shoulder plate (outer outline plus the notch cut out of it, even-odd) */
-const EMBLEM_WEDGE = "M 514 673 L 705 673 L 706 629 L 715 631 L 715 673 L 725 673 L 725 623 L 605 592 L 559 592 L 568 643 Z M 570 595 L 573 594 L 601 601 L 603 603 L 605 623 L 578 638 Z";
-
-const EMBLEM_DOTS = [295, 324, 353];
+const EMBLEM_VISOR = "M 497.2 260.8 L 496 261 L 496 367.8 L 495.2 368.8 L 478.2 368.5 L 478 369.5 L 478.2 551.2 L 479.2 551.2 L 504.5 528.2 L 563 477.5 L 563.5 475.2 L 563.5 336.2 L 560.2 320.8 L 553.2 304.5 L 546.5 294.5 L 537.2 284.2 L 528.8 277 L 519.2 270.8 L 507 264.5 Z";
 
 export function Emblem({
   className = "",
@@ -171,7 +123,7 @@ export function Emblem({
   metallic?: boolean;
 }) {
   const id = useId();
-  const stroke = metallic ? `url(#${id})` : "currentColor";
+  const paint = metallic ? `url(#${id})` : "currentColor";
 
   return (
     <svg viewBox="182 125 560 560" className={`tm-emblem ${className}`} aria-hidden="true">
@@ -185,26 +137,15 @@ export function Emblem({
         </defs>
       )}
 
-      {/* Monk visor faceplate */}
+      {/* Monk visor faceplate (the grey panel) */}
       <path d={EMBLEM_VISOR} className="tm-emblem-visor" fill="currentColor" fillOpacity={0.28} />
 
-      {/* Visor telemetry dots */}
-      {EMBLEM_DOTS.map((cy) => (
-        <circle key={cy} cx="481" cy={cy} r="8" fill={stroke} className="tm-emblem-dot" />
-      ))}
+      {/* The artwork itself */}
+      <path d={EMBLEM_BODY} className="tm-emblem-fill" fill={paint} fillRule="evenodd" />
 
-      {/* Shoulder plate */}
-      <path d={EMBLEM_WEDGE} fill={stroke} fillRule="evenodd" className="tm-emblem-wedge" />
-
-      {/* Geometric wireframe paths */}
-      <g
-        fill="none"
-        stroke={stroke}
-        strokeWidth={11}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      >
-        {EMBLEM_PATHS.map((d) => (
+      {/* Engraving outlines (animated, see note above) */}
+      <g className="tm-emblem-outline" fill="none" stroke={paint} strokeWidth={1.6} strokeLinejoin="miter">
+        {EMBLEM_OUTLINES.map((d) => (
           <path key={d} d={d} pathLength="1" className="tm-emblem-path" />
         ))}
       </g>
@@ -1305,7 +1246,7 @@ function Home() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [inquiry, setInquiry] = useState(contactSection.inquiryTypes[0] ?? "");
-  const [motionPaused, setMotionPaused] = useState(false);
+  const [motionPaused] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
   const [heroRevealed, setHeroRevealed] = useState(false);
   const [landingPageArrived, setLandingPageArrived] = useState(false);
@@ -1486,7 +1427,7 @@ function Home() {
             const phPaths = gsap.utils.toArray<SVGPathElement>(".tm-ph-emblem .tm-emblem-path", phSection);
             const phCards = gsap.utils.toArray<HTMLElement>(".tm-ph-principle", phSection);
             const phDetails = phSection.querySelectorAll(
-              ".tm-ph-emblem .tm-emblem-visor, .tm-ph-emblem .tm-emblem-dot, .tm-ph-emblem .tm-emblem-wedge",
+              ".tm-ph-emblem .tm-emblem-visor, .tm-ph-emblem .tm-emblem-fill",
             );
 
             gsap.set(phPaths, { strokeDasharray: 1, strokeDashoffset: 1 });
@@ -1519,7 +1460,7 @@ function Home() {
               0.6,
             );
 
-            // 3. Logo visor, dots and shoulder wedge emerge as the lines complete
+            // 3. The solid artwork and visor emerge as the outlines complete
             phTl.to(
               phDetails,
               { opacity: 1, stagger: 0.08, duration: 0.5, ease: "power2.out" },
@@ -1797,7 +1738,7 @@ function Home() {
         setActiveStage(STAGE_COUNT - 1);
         gsap.set(".tm-ph-emblem .tm-emblem-path", { strokeDashoffset: 0 });
         gsap.set(
-          ".tm-ph-emblem .tm-emblem-visor, .tm-ph-emblem .tm-emblem-dot, .tm-ph-emblem .tm-emblem-wedge",
+          ".tm-ph-emblem .tm-emblem-visor, .tm-ph-emblem .tm-emblem-fill",
           { opacity: 1 },
         );
         gsap.set(".tm-ph-principle", { x: 0, opacity: 1 });
@@ -1811,7 +1752,7 @@ function Home() {
           const emblem = root.querySelector<SVGSVGElement>(".tm-ph-emblem");
           if (!emblem) return;
           const paths = emblem.querySelectorAll(".tm-emblem-path");
-          const details = emblem.querySelectorAll(".tm-emblem-visor, .tm-emblem-dot, .tm-emblem-wedge");
+          const details = emblem.querySelectorAll(".tm-emblem-visor, .tm-emblem-fill");
 
           gsap.set(paths, { strokeDasharray: 1, strokeDashoffset: 1 });
           gsap.set(details, { opacity: 0 });
@@ -1945,16 +1886,6 @@ function Home() {
               }}
             >
               <span aria-hidden="true">↺</span>
-            </button>
-            <button
-              type="button"
-              className="tm-icon-button"
-              aria-pressed={motionPaused}
-              aria-label={motionPaused ? "Resume animations" : "Pause animations"}
-              title={motionPaused ? "Resume motion" : "Pause motion"}
-              onClick={() => setMotionPaused((v) => !v)}
-            >
-              <span aria-hidden="true">{motionPaused ? "▶" : "Ⅱ"}</span>
             </button>
             <a href="#contact" className="tm-header-contact">
               {nav.connectLabel} <Arrow diagonal />
@@ -2330,23 +2261,23 @@ function Home() {
           <div className="tm-footer-bottom">
             <p>© <CurrentYear /> {footer.copyright}</p>
             <p>
-              Designed By{" "}
-              <a
-                href="https://harshsrivastava.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tm-designer-link"
-              >
-                Harsh Srivastava
-              </a>
-            </p>
-            <p>
               {contact.name} · SEBI Research Analyst Reg. {contact.registration} · Valid{" "}
               {contact.validity}
             </p>
           </div>
 
           <p className="tm-footer-risk"><Rich text={footer.risk} /></p>
+          <p className="tm-footer-credit">
+            Designed By{" "}
+            <a
+              href="https://harshsrivastava.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tm-designer-link"
+            >
+              Harsh Srivastava
+            </a>
+          </p>
         </div>
       </footer>
     </div>

@@ -33,7 +33,7 @@ export function SiteShell({ current, variant, children }: { current: string; var
   const cursorRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [motionPaused, setMotionPaused] = useState(false);
+  const [motionPaused] = useState(false);
 
   /* Scroll choreography */
   useEffect(() => {
@@ -328,16 +328,6 @@ export function SiteShell({ current, variant, children }: { current: string; var
           </nav>
 
           <div className="tm-header-actions">
-            <button
-              type="button"
-              className="tm-icon-button"
-              aria-pressed={motionPaused}
-              aria-label={motionPaused ? "Resume animations" : "Pause animations"}
-              title={motionPaused ? "Resume motion" : "Pause motion"}
-              onClick={() => setMotionPaused((v) => !v)}
-            >
-              <span aria-hidden="true">{motionPaused ? "▶" : "Ⅱ"}</span>
-            </button>
             <a href="#contact" className="tm-header-contact">
               {nav.connectLabel} <Arrow diagonal />
             </a>
@@ -417,21 +407,21 @@ export function SiteShell({ current, variant, children }: { current: string; var
           <div className="tm-footer-bottom">
             <p>© <CurrentYear /> {footer.copyright}</p>
             <p>
-              Designed By{" "}
-              <a
-                href="https://harshsrivastava.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tm-designer-link"
-              >
-                Harsh Srivastava
-              </a>
-            </p>
-            <p>
               {contact.name} · SEBI Research Analyst Reg. {contact.registration} · Valid {contact.validity}
             </p>
           </div>
           <p className="tm-footer-risk"><Rich text={footer.risk} /></p>
+          <p className="tm-footer-credit">
+            Designed By{" "}
+            <a
+              href="https://harshsrivastava.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tm-designer-link"
+            >
+              Harsh Srivastava
+            </a>
+          </p>
         </div>
       </footer>
     </div>

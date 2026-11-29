@@ -339,21 +339,14 @@ address {
   stroke-dashoffset: 0;
 }
 
-.tm-emblem-visor {
+/* Engraving hairlines only exist for the animated emblem */
+.tm-emblem-outline {
+  display: none;
+}
+
+.tm-emblem-visor,
+.tm-emblem-fill {
   transition: opacity 0.4s ease;
-}
-
-.tm-emblem-dot,
-.tm-emblem-wedge {
-  transition: opacity 0.4s ease;
-}
-
-.tm-brand-emblem .tm-emblem-path {
-  stroke-width: 16;
-}
-
-.tm-brand-emblem .tm-emblem-dot {
-  r: 10;
 }
 
 /* Brand ----------------------------------------------------------------- */
@@ -1328,8 +1321,7 @@ address {
 .tm-ph-emblem {
   position: relative;
   width: 78%;
-  color: #475569;
-  opacity: 0.88;
+  color: #0e1013;
   pointer-events: none;
   filter: drop-shadow(0 12px 36px rgba(0, 0, 0, 0.08));
   will-change: transform, opacity;
@@ -1337,29 +1329,27 @@ address {
 }
 
 /* Drawn by default; the scroll choreography hides and re-engraves it */
+.tm-ph-emblem .tm-emblem-outline {
+  display: inline;
+}
+
 .tm-ph-emblem .tm-emblem-path {
-  stroke: #475569;
-  stroke-width: 10;
+  stroke: #0e1013;
+  stroke-width: 1.6;
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
   will-change: stroke-dashoffset;
 }
 
+.tm-ph-emblem .tm-emblem-fill {
+  fill: #0e1013;
+  opacity: 1;
+  will-change: opacity;
+}
+
+/* Same grey panel as the master artwork */
 .tm-ph-emblem .tm-emblem-visor {
-  fill: #334155;
-  fill-opacity: 0.3;
-  opacity: 1;
-  will-change: opacity;
-}
-
-.tm-ph-emblem .tm-emblem-dot {
-  fill: #475569;
-  opacity: 1;
-  will-change: opacity;
-}
-
-.tm-ph-emblem .tm-emblem-wedge {
-  fill: #475569;
+  fill: #474747;
   fill-opacity: 1;
   opacity: 1;
   will-change: opacity;
@@ -3179,6 +3169,17 @@ a.tm-direct-val:hover {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.08em;
+}
+
+.tm-footer-credit {
+  margin: 32px 0 0;
+  padding-block: 24px 8px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: center;
 }
 
 .tm-designer-link {
