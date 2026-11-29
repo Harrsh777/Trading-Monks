@@ -3180,6 +3180,17 @@ a.tm-direct-val:hover {
   letter-spacing: 0.08em;
 }
 
+.tm-designer-link {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease;
+}
+
+.tm-designer-link:hover {
+  color: var(--gold-bright);
+}
+
 .tm-footer-risk {
   margin-top: 24px;
   max-width: 90ch;

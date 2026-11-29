@@ -442,6 +442,17 @@ export function SiteShell({ current, variant, children }: { current: string; var
           <div className="tm-footer-bottom">
             <p>© <CurrentYear /> {footer.copyright}</p>
             <p>
+              Designed By{" "}
+              <a
+                href="https://harshsrivastava.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tm-designer-link"
+              >
+                Harsh Srivastava
+              </a>
+            </p>
+            <p>
               {contact.name} · SEBI Research Analyst Reg. {contact.registration} · Valid {contact.validity}
             </p>
           </div>
