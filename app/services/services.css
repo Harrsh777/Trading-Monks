@@ -523,6 +523,28 @@
   align-items: stretch;
 }
 
+/* Four plans: one row on desktop, 2 × 2 on tablets, stacked on phones */
+.sv-plans[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sv-plans[data-count="4"] .sv-plan {
+  padding: clamp(24px, 2.2vw, 34px);
+}
+
+@media (max-width: 1179px) {
+  .sv-plans[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .sv-plans[data-count="4"] {
+    grid-template-columns: 1fr;
+  }
+}
+
 .sv-plan {
   position: relative;
   display: flex;

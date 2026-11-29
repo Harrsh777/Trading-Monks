@@ -3,15 +3,15 @@ import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import { getContent } from "@/lib/get-content";
 import { Dark50Bands } from "./dark-50-bands";
 
+/* All three are variable fonts, so no fixed weights are requested */
 const serif = Fraunces({
   subsets: ["latin"],
-  weight: "variable",
   style: ["normal", "italic"],
   axes: ["opsz"],
   variable: "--d50-font-serif",
 });
-const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--d50-font-sans" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--d50-font-mono" });
+const sans = Inter({ subsets: ["latin"], variable: "--d50-font-sans" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--d50-font-mono" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const { dark50 } = await getContent();
