@@ -1491,3 +1491,50 @@
     transition: none;
   }
 }
+
+/* Founder photo ---------------------------------------------------------- */
+
+.sv-founder-card {
+  position: relative;
+  margin: 0 auto;
+  max-width: 1000px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 20px;
+  overflow: hidden;
+  background: #000;
+}
+
+.sv-founder-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sv-founder-card figcaption {
+  padding: 22px 26px 26px;
+  border-top: 1px solid var(--line);
+}
+
+.sv-founder-card figcaption p {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.sv-founder-pair-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  background: #000;
+}
+
+.sv-founder-pair-photos img {
+  width: 100%;
+  height: auto;
+  max-height: 560px;
+  object-fit: contain;
+  object-position: bottom center;
+}
+
+@media (max-width: 560px) {
+  .sv-founder-pair-photos { grid-template-columns: 1fr; }
+}

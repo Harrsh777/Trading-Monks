@@ -258,6 +258,13 @@ export function Dark50Bands({
         </div>
       </section>
 
+      <section className="block founder-block">
+        <figure className="founder-card reveal">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/founder-banner.jpg" alt="Tradingmonks founders: real money, real traders, real journey" width={1280} height={720} loading="lazy" />
+        </figure>
+      </section>
+
       {/* ================= CLOSE ================= */}
       <section className="closing" id="contact">
         <span className="mono reveal" style={{ color: "var(--gold)" }}>{c.closing.eyebrow}</span>

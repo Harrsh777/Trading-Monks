@@ -1,0 +1,11 @@
+.lg-container { max-width: 860px; }
+.lg-hero { padding: calc(var(--header-h) + clamp(56px, 8vw, 110px)) 0 clamp(32px, 5vw, 56px); border-bottom: 1px solid var(--line); background: radial-gradient(ellipse 70% 60% at 85% 0%, rgba(214,181,116,.09), transparent 65%), var(--black); }
+.lg-hero h1 { font-family: var(--font-display); font-weight: 300; font-size: clamp(36px, 5vw, 64px); line-height: 1.08; margin: 14px 0 18px; color: var(--ink); }
+.lg-intro { color: var(--muted); font-size: 18px; max-width: 620px; margin-bottom: 18px; }
+.lg-body { padding: clamp(40px, 6vw, 80px) 0 clamp(64px, 8vw, 120px); background: var(--obsidian); }
+.lg-section { padding: 28px 0; border-bottom: 1px solid var(--line); }
+.lg-section:last-child { border-bottom: 0; }
+.lg-section h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; color: var(--gold-bright); margin: 0 0 12px; }
+.lg-section p, .lg-section li { color: var(--muted); line-height: 1.75; }
+.lg-section ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.lg-section a { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }

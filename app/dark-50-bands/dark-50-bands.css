@@ -278,3 +278,6 @@ html:has(.d50){scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 /* **Bold** from the admin editor */
 .d50 .lede strong{color:var(--ivory);font-weight:500}
 .d50 .step p strong{color:var(--gold);font-weight:inherit}
+
+.d50 .founder-card{margin:0 auto;max-width:1100px;border:1px solid var(--line2);border-radius:20px;overflow:hidden;background:#000}
+.d50 .founder-card img{display:block;width:100%;height:auto}

@@ -832,6 +832,50 @@ export function ServiceDetail({ content, serviceKey }: { content: LandingContent
   );
 }
 
+const FOUNDER_PHOTO = {
+  src: "/founder-banner.jpg",
+  alt: "Tradingmonks founders: real money, real traders, real journey",
+  width: 1280,
+  height: 720,
+};
+
+function FounderPhoto({ slug }: { slug: string }) {
+  if (slug === "equity-swing-trading") {
+    return (
+      <section className="sv-section sv-founder" aria-label="Meet the founders">
+        <div className="tm-container">
+          <figure className="sv-founder-card sv-founder-pair tm-reveal">
+            <div className="sv-founder-pair-photos">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/founder-1.jpg" alt="Tradingmonks co-founder giving a thumbs up" width={840} height={1132} loading="lazy" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/founder-2.jpg" alt="Tradingmonks co-founder with arms crossed" width={794} height={1082} loading="lazy" />
+            </div>
+            <figcaption>
+              <Eyebrow>The founders</Eyebrow>
+              <p>Real money. Real traders. Real journey.</p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="sv-section sv-founder" aria-label="Meet the founders">
+      <div className="tm-container">
+        <figure className="sv-founder-card tm-reveal">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={FOUNDER_PHOTO.src} alt={FOUNDER_PHOTO.alt} width={FOUNDER_PHOTO.width} height={FOUNDER_PHOTO.height} loading="lazy" />
+          <figcaption>
+            <Eyebrow>The founders</Eyebrow>
+            <p>Real money. Real traders. Real journey.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
 function ServiceDetailBody({ serviceKey }: { serviceKey: TradingServiceKey }) {
   const { services } = useContent();
   const service = services[serviceKey];
@@ -903,6 +947,8 @@ function ServiceDetailBody({ serviceKey }: { serviceKey: TradingServiceKey }) {
           </div>
         </div>
       </section>
+
+      <FounderPhoto slug={route.slug} />
 
       {/* Features */}
       <section id="features" className="sv-section sv-features" aria-labelledby="sv-features-title">
