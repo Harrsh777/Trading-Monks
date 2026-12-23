@@ -1,0 +1,1330 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Database,
+  LayoutDashboard,
+  Link2,
+  Maximize2,
+  Minus,
+  PanelLeft,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+  SlidersHorizontal,
+  Table2,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import OptionsChartSuite from './OptionsChartSuite';
+import IndicatorPanel from './IndicatorPanel';
+import './optionslab.css';
+import type {
+  CombinedOHLCBar,
+  IndicatorConfig,
+  OHLCBar,
+  OptionsMetaResponse,
+  OptionType,
+  SyncReport,
+  Timeframe,
+} from '@/lib/options/types';
+
+type ActiveView = 'studio' | 'overview' | 'historical' | 'settings';
+
+const STORAGE_KEY = 'tm_optionslab_indicators_v2';
+
+/** Deterministic initial indicators (OptionsLab palette, safe for Next.js 16 prerender) */
+function getInitialIndicators(): IndicatorConfig[] {
+  return [
+    {
+      id: 'ol-ema-20',
+      type: 'EMA',
+      visible: true,
+      targets: ['comb'],
+      params: { period: 20, source: 'close', color: '#e3c37a', lineWidth: 2 },
+    },
+    {
+      id: 'ol-ema-50',
+      type: 'EMA',
+      visible: true,
+      targets: ['comb'],
+      params: { period: 50, source: 'close', color: '#6cc4cd', lineWidth: 2 },
+    },
+    {
+      id: 'ol-st-10',
+      type: 'SUPERTREND',
+      visible: true,
+      targets: ['comb'],
+      params: {
+        atrPeriod: 10,
+        multiplier: 3,
+        source: 'hl2',
+        upColor: '#9abf78',
+        downColor: '#e6956e',
+        lineWidth: 2,
+      },
+    },
+    {
+      id: 'ol-bb-20',
+      type: 'BB',
+      visible: false,
+      targets: ['comb'],
+      params: {
+        period: 20,
+        multiplier: 2,
+        source: 'close',
+        upperColor: '#b7a0ec',
+        middleColor: '#b7a0ec',
+        lowerColor: '#b7a0ec',
+        showUpper: true,
+        showMiddle: true,
+        showLower: true,
+        lineWidth: 1,
+      },
+    },
+    {
+      id: 'ol-rsi-14',
+      type: 'RSI',
+      visible: true,
+      targets: ['comb'],
+      params: {
+        period: 14,
+        source: 'close',
+        overbought: 70,
+        oversold: 30,
+        color: '#b7a0ec',
+        overboughtColor: '#dc7472',
+        oversoldColor: '#52b69c',
+        lineWidth: 2,
+      },
+    },
+    {
+      id: 'ol-cci-20',
+      type: 'CCI',
+      visible: false,
+      targets: ['comb'],
+      params: {
+        period: 20,
+        source: 'hlc3',
+        upperLevel: 100,
+        lowerLevel: -100,
+        constant: 0.015,
+        color: '#7ea9e6',
+        levelColor: '#d9a857',
+        lineWidth: 2,
+      },
+    },
+  ];
+}
+
+const VIEW_TITLES: Record<ActiveView, string> = {
+  studio: 'Backtesting studio',
+  overview: 'Overview',
+  historical: 'Historical data',
+  settings: 'Data & settings',
+};
+
+export default function OptionsWorkbench() {
+  const [view, setView] = useState<ActiveView>('studio');
+  const [slim, setSlim] = useState(false);
+  const [showSide, setShowSide] = useState(true);
+  const [focusCombined, setFocusCombined] = useState(false);
+  const [ceOpen, setCeOpen] = useState(true);
+  const [peOpen, setPeOpen] = useState(true);
+  const [linkStrikes, setLinkStrikes] = useState(false);
+
+  const [meta, setMeta] = useState<OptionsMetaResponse | null>(null);
+  const [underlying, setUnderlying] = useState('NIFTY');
+  const [expiry, setExpiry] = useState('');
+  const [timeframe, setTimeframe] = useState<Timeframe>('5m');
+  const [selectedDate, setSelectedDate] = useState('ALL');
+  const [ceStrike, setCeStrike] = useState<number | null>(null);
+  const [peStrike, setPeStrike] = useState<number | null>(null);
+
+  const [combinedCandles, setCombinedCandles] = useState<CombinedOHLCBar[]>([]);
+  const [ceCandles, setCeCandles] = useState<OHLCBar[]>([]);
+  const [peCandles, setPeCandles] = useState<OHLCBar[]>([]);
+  const [syncReport, setSyncReport] = useState<SyncReport | null>(null);
+
+  const [indicators, setIndicators] = useState<IndicatorConfig[]>(getInitialIndicators);
+  const [hydrated, setHydrated] = useState(false);
+
+  const [loadingMeta, setLoadingMeta] = useState(true);
+  const [loadingCandles, setLoadingCandles] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [error, setError] = useState('');
+
+  // Historical Data tab filters & drawer
+  const [histType, setHistType] = useState<'' | OptionType>('');
+  const [histQuery, setHistQuery] = useState('');
+  const [drawerContract, setDrawerContract] = useState<{
+    strike: number;
+    type: OptionType;
+    candles: OHLCBar[];
+    loading: boolean;
+  } | null>(null);
+
+  // Hydrate persisted indicators
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setIndicators(parsed);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(indicators));
+    } catch {
+      // ignore
+    }
+  }, [indicators, hydrated]);
+
+  const fetchMeta = useCallback(
+    async (opts?: { underlying?: string; expiry?: string; timeframe?: Timeframe }) => {
+      setLoadingMeta(true);
+      setError('');
+      try {
+        const qs = new URLSearchParams();
+        if (opts?.underlying) qs.set('underlying', opts.underlying);
+        if (opts?.expiry) qs.set('expiry', opts.expiry);
+        if (opts?.timeframe) qs.set('timeframe', opts.timeframe);
+
+        const res = await fetch(`/api/options/meta?${qs.toString()}`);
+        const data: OptionsMetaResponse = await res.json();
+        if (!data.success) {
+          setError(data.error || 'Failed to load options metadata');
+          return;
+        }
+        setMeta(data);
+        setUnderlying(data.selectedUnderlying);
+        if (data.selectedExpiry) setExpiry(data.selectedExpiry);
+        setTimeframe(data.selectedTimeframe);
+
+        if (data.strikes.length > 0) {
+          setCeStrike((prev) =>
+            prev && data.strikes.includes(prev)
+              ? prev
+              : data.strikes.includes(26000)
+                ? 26000
+                : data.strikes[Math.min(data.strikes.length - 1, Math.floor(data.strikes.length * 0.78))]
+          );
+          setPeStrike((prev) =>
+            prev && data.strikes.includes(prev)
+              ? prev
+              : data.strikes.includes(24500)
+                ? 24500
+                : data.strikes[Math.max(0, Math.floor(data.strikes.length * 0.22))]
+          );
+        } else {
+          setCeStrike(null);
+          setPeStrike(null);
+        }
+
+        setSelectedDate((prev) =>
+          prev === 'ALL' || data.dates.includes(prev) ? prev : 'ALL'
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Network error loading metadata');
+      } finally {
+        setLoadingMeta(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    fetchMeta();
+  }, [fetchMeta]);
+
+  const fetchCombined = useCallback(async () => {
+    if (!expiry || ceStrike === null || peStrike === null) {
+      setCombinedCandles([]);
+      setCeCandles([]);
+      setPeCandles([]);
+      setSyncReport(null);
+      return;
+    }
+
+    setLoadingCandles(true);
+    setError('');
+    try {
+      const qs = new URLSearchParams({
+        underlying,
+        expiry,
+        ceStrike: String(ceStrike),
+        peStrike: String(peStrike),
+        timeframe,
+        date: selectedDate,
+      });
+      const res = await fetch(`/api/options/combined?${qs.toString()}`);
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || 'Failed to load combined candles');
+        return;
+      }
+      setCombinedCandles(data.combined || []);
+      setCeCandles(data.ceCandles || []);
+      setPeCandles(data.peCandles || []);
+      setSyncReport(data.syncReport || null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch candles');
+    } finally {
+      setLoadingCandles(false);
+    }
+  }, [underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
+
+  useEffect(() => {
+    fetchCombined();
+  }, [fetchCombined]);
+
+  const handleSeed = async (reset = false) => {
+    setSeeding(true);
+    setError('');
+    try {
+      const res = await fetch('/api/options/seed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ underlying, timeframes: ['5m', '15m'], reset }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || 'Failed to sync/seed options data');
+        return;
+      }
+      await fetchMeta({ underlying });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Seed error');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  // Strike stepping helpers
+  const stepStrike = (leg: 'ce' | 'pe', dir: -1 | 1) => {
+    const strikes = meta?.strikes || [];
+    if (strikes.length === 0) return;
+
+    const shift = (current: number | null, d: number) => {
+      if (current === null) return strikes[0];
+      const idx = strikes.indexOf(current);
+      if (idx === -1) return strikes[0];
+      return strikes[Math.max(0, Math.min(strikes.length - 1, idx + d))];
+    };
+
+    if (leg === 'ce') {
+      setCeStrike((prev) => shift(prev, dir));
+      if (linkStrikes) setPeStrike((prev) => shift(prev, dir));
+    } else {
+      setPeStrike((prev) => shift(prev, dir));
+      if (linkStrikes) setCeStrike((prev) => shift(prev, dir));
+    }
+  };
+
+  const setAtmStrikes = () => {
+    const strikes = meta?.strikes || [];
+    if (strikes.length === 0) return;
+    const mid = strikes.includes(25200)
+      ? 25200
+      : strikes[Math.floor(strikes.length / 2)];
+    setCeStrike(mid);
+    setPeStrike(mid);
+  };
+
+  // Filter indicators per target chart
+  const combIndicators = useMemo(
+    () => indicators.filter((i) => (i.targets && i.targets.length > 0 ? i.targets : ['comb']).includes('comb')),
+    [indicators]
+  );
+  const ceIndicators = useMemo(
+    () => indicators.filter((i) => (i.targets || []).includes('ce')),
+    [indicators]
+  );
+  const peIndicators = useMemo(
+    () => indicators.filter((i) => (i.targets || []).includes('pe')),
+    [indicators]
+  );
+
+  // Historical Data drawer opener
+  const inspectContract = async (strike: number, type: OptionType) => {
+    setDrawerContract({ strike, type, candles: [], loading: true });
+    try {
+      const qs = new URLSearchParams({
+        underlying,
+        expiry,
+        strike: String(strike),
+        type,
+        timeframe,
+        date: selectedDate,
+      });
+      const res = await fetch(`/api/options/candles?${qs.toString()}`);
+      const data = await res.json();
+      setDrawerContract({
+        strike,
+        type,
+        candles: data.success ? data.candles : [],
+        loading: false,
+      });
+    } catch {
+      setDrawerContract({ strike, type, candles: [], loading: false });
+    }
+  };
+
+  // Historical contract rows
+  const histRows = useMemo(() => {
+    const strikes = meta?.strikes || [];
+    const q = histQuery.toLowerCase().replace(/,/g, '').trim();
+    const out: { strike: number; type: OptionType; symbol: string }[] = [];
+    for (const strike of strikes) {
+      for (const type of ['CE', 'PE'] as OptionType[]) {
+        if (histType && histType !== type) continue;
+        const symbol = `${underlying} ${expiry} ${strike} ${type}`;
+        if (q && !symbol.toLowerCase().replace(/,/g, '').includes(q)) continue;
+        out.push({ strike, type, symbol });
+      }
+    }
+    return out;
+  }, [meta?.strikes, underlying, expiry, histType, histQuery]);
+
+  const hasMismatch = Boolean(
+    syncReport && (syncReport.ceOnlyCount > 0 || syncReport.peOnlyCount > 0)
+  );
+  const latestCeClose = ceCandles.length > 0 ? ceCandles[ceCandles.length - 1].close : null;
+  const latestPeClose = peCandles.length > 0 ? peCandles[peCandles.length - 1].close : null;
+  const hasData = Boolean(meta && meta.totalCandles > 0);
+  const latestDate = meta?.dates?.length ? meta.dates[meta.dates.length - 1] : '—';
+
+  return (
+    <div className={`ol-root ${slim ? 'slim' : ''}`}>
+      {/* Left Navigation Rail */}
+      <aside className="ol-rail">
+        <div className="ol-brand">
+          <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <path d="M2 5c5 0 6 6 10 6h8" stroke="#7ea9e6" strokeWidth="2" />
+            <path d="M2 17c5 0 6-6 10-6h8" stroke="#c99ade" strokeWidth="2" />
+            <path d="M12 11h8" stroke="#ece8df" strokeWidth="2.6" />
+          </svg>
+          <span>OptionsLab</span>
+        </div>
+
+        <nav className="ol-nav" aria-label="Main navigation">
+          <button
+            type="button"
+            aria-current={view === 'overview' ? 'page' : undefined}
+            onClick={() => setView('overview')}
+          >
+            <LayoutDashboard size={16} strokeWidth={1.5} />
+            <span>Overview</span>
+          </button>
+          <button
+            type="button"
+            aria-current={view === 'historical' ? 'page' : undefined}
+            onClick={() => setView('historical')}
+          >
+            <Table2 size={16} strokeWidth={1.5} />
+            <span>Historical data</span>
+          </button>
+          <button
+            type="button"
+            aria-current={view === 'studio' ? 'page' : undefined}
+            onClick={() => setView('studio')}
+          >
+            <TrendingUp size={16} strokeWidth={1.5} />
+            <span>Backtesting studio</span>
+          </button>
+          <button
+            type="button"
+            aria-current={view === 'settings' ? 'page' : undefined}
+            onClick={() => setView('settings')}
+          >
+            <Settings2 size={16} strokeWidth={1.5} />
+            <span>Data &amp; settings</span>
+          </button>
+          <Link href="/backtest" style={{ marginTop: 8, opacity: 0.78 }}>
+            <ArrowLeft size={16} strokeWidth={1.5} />
+            <span>Backtest hub</span>
+          </Link>
+        </nav>
+
+        <div className="ol-rail-foot">
+          <p className="ol-notice">
+            <b>{meta?.providerMode === 'external-api' ? 'External API' : 'Demo chain'}</b>
+            {meta?.providerMode === 'external-api'
+              ? 'Connected to your configured market data endpoint.'
+              : 'Synthetic NIFTY option prices stored in SQLite. Ready for your live API.'}
+          </p>
+          <button
+            type="button"
+            className="ol-ico"
+            onClick={() => setSlim((s) => !s)}
+            aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={slim ? 'Expand sidebar' : 'Collapse sidebar'}
+            style={{ marginLeft: 6 }}
+          >
+            <PanelLeft size={16} strokeWidth={1.5} />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="ol-main">
+        <header className="ol-top">
+          <h1>{VIEW_TITLES[view]}</h1>
+          <div className="ol-top-right">
+            <span>
+              {hasData ? `Latest session ${latestDate}, times in IST` : 'No data loaded yet'}
+            </span>
+            <span className={`ol-proto ${meta?.providerMode === 'external-api' ? 'live' : ''}`}>
+              {meta?.providerMode === 'external-api' ? 'API connected' : 'Demo chain'}
+            </span>
+          </div>
+        </header>
+
+        {/* Empty State (before first seed) */}
+        {!loadingMeta && !hasData && view !== 'settings' ? (
+          <div className="ol-view-scroll">
+            <div className="ol-pad" style={{ maxWidth: 640, paddingTop: 64 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
+                No historical options chain loaded yet
+              </h2>
+              <p style={{ color: '#aeb7c2', marginBottom: 20 }}>
+                Load a synthetic NIFTY options chain (strikes 24,000 – 26,200 CE/PE across
+                multiple expiries and timeframes) into SQLite to start backtesting immediately.
+                When your live API is ready, plug it in under Data &amp; settings.
+              </p>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  className="ol-btn primary"
+                  disabled={seeding}
+                  onClick={() => handleSeed(false)}
+                >
+                  <RefreshCw size={14} className={seeding ? 'animate-spin' : ''} />
+                  {seeding ? 'Seeding chain...' : 'Seed NIFTY options chain'}
+                </button>
+                <button
+                  type="button"
+                  className="ol-btn"
+                  onClick={() => setView('settings')}
+                >
+                  Configure API
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : view === 'studio' ? (
+          /* ===================== BACKTESTING STUDIO ===================== */
+          <section className="ol-studio">
+            {/* Compact Workspace Bar */}
+            <div className="ol-bar" role="group" aria-label="Workspace controls">
+              <label className="ol-field" style={{ width: 104 }}>
+                <span>Underlying</span>
+                <select
+                  className="ol-select"
+                  value={underlying}
+                  onChange={(e) => {
+                    setUnderlying(e.target.value);
+                    fetchMeta({ underlying: e.target.value });
+                  }}
+                >
+                  {(meta?.underlyings || ['NIFTY']).map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="ol-field" style={{ width: 146 }}>
+                <span>Session</span>
+                <select
+                  className="ol-select"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                >
+                  <option value="ALL">All sessions</option>
+                  {(meta?.dates || []).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="ol-field" style={{ width: 138 }}>
+                <span>Expiry</span>
+                <select
+                  className="ol-select"
+                  value={expiry}
+                  onChange={(e) => {
+                    setExpiry(e.target.value);
+                    fetchMeta({ underlying, expiry: e.target.value, timeframe });
+                  }}
+                >
+                  {(meta?.expiries || []).map((exp) => (
+                    <option key={exp} value={exp}>
+                      {exp}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="ol-field">
+                <span>Timeframe</span>
+                <div className="ol-seg">
+                  {(meta?.timeframes || ['5m', '15m']).map((tf) => (
+                    <button
+                      key={tf}
+                      type="button"
+                      aria-pressed={timeframe === tf}
+                      onClick={() => {
+                        setTimeframe(tf);
+                        fetchMeta({ underlying, expiry, timeframe: tf });
+                      }}
+                    >
+                      {tf}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="ol-field">
+                <label htmlFor="ol-ce">
+                  <span className="ol-leg-dot ce" /> CE strike
+                </label>
+                <div className="ol-group">
+                  <button
+                    type="button"
+                    className="ol-step"
+                    onClick={() => stepStrike('ce', -1)}
+                    aria-label="Lower CE strike"
+                  >
+                    <Minus size={13} />
+                  </button>
+                  <select
+                    id="ol-ce"
+                    className="ol-select"
+                    style={{ width: 88, textAlign: 'center', fontWeight: 500 }}
+                    value={ceStrike ?? ''}
+                    onChange={(e) => setCeStrike(Number(e.target.value))}
+                  >
+                    {(meta?.strikes || []).map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="ol-step"
+                    onClick={() => stepStrike('ce', 1)}
+                    aria-label="Higher CE strike"
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="ol-field">
+                <label htmlFor="ol-pe">
+                  <span className="ol-leg-dot pe" /> PE strike
+                </label>
+                <div className="ol-group">
+                  <button
+                    type="button"
+                    className="ol-step"
+                    onClick={() => stepStrike('pe', -1)}
+                    aria-label="Lower PE strike"
+                  >
+                    <Minus size={13} />
+                  </button>
+                  <select
+                    id="ol-pe"
+                    className="ol-select"
+                    style={{ width: 88, textAlign: 'center', fontWeight: 500 }}
+                    value={peStrike ?? ''}
+                    onChange={(e) => setPeStrike(Number(e.target.value))}
+                  >
+                    {(meta?.strikes || []).map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="ol-step"
+                    onClick={() => stepStrike('pe', 1)}
+                    aria-label="Higher PE strike"
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="ol-btn"
+                  style={{ padding: '0 8px' }}
+                  aria-pressed={linkStrikes}
+                  onClick={() => setLinkStrikes((l) => !l)}
+                  title="Step both CE and PE strikes together"
+                >
+                  <Link2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="ol-btn"
+                  onClick={setAtmStrikes}
+                  title="Set both strikes to ATM"
+                >
+                  ATM
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div
+                style={{
+                  padding: '8px 16px',
+                  background: 'rgba(220, 116, 114, 0.12)',
+                  borderBottom: '1px solid rgba(220, 116, 114, 0.35)',
+                  color: '#eb9a98',
+                  fontSize: 12,
+                }}
+              >
+                {error}
+              </div>
+            )}
+
+            {/* Main Studio Workspace */}
+            <div className={`ol-work ${showSide ? '' : 'noside'}`}>
+              <div className="ol-canvas-col">
+                {/* Combined Premium Panel (Primary) */}
+                <section className="ol-pnl" aria-label="Combined premium">
+                  <header className="ol-pnl-header">
+                    <h2>
+                      Combined premium
+                      <span>
+                        {ceStrike ?? '—'} CE + {peStrike ?? '—'} PE, {expiry} expiry
+                      </span>
+                    </h2>
+
+                    <div className="ol-tools">
+                      <button
+                        type="button"
+                        className="ol-ico"
+                        aria-pressed={focusCombined}
+                        onClick={() => {
+                          const next = !focusCombined;
+                          setFocusCombined(next);
+                          if (next) setShowSide(false);
+                          else setShowSide(true);
+                        }}
+                        title="Expand combined chart"
+                      >
+                        <Maximize2 size={14} strokeWidth={1.6} />
+                      </button>
+                      <span className="ol-tools-sep" />
+                      <button
+                        type="button"
+                        className="ol-btn quiet"
+                        style={{ height: 28, padding: '0 9px', fontSize: 12 }}
+                        aria-expanded={showSide}
+                        onClick={() => setShowSide((s) => !s)}
+                      >
+                        <SlidersHorizontal size={14} strokeWidth={1.6} />
+                        Indicators
+                      </button>
+                    </div>
+                  </header>
+
+                  {/* Calc / Sync Integrity Strip */}
+                  <div className="ol-calc">
+                    {syncReport && (
+                      <span style={{ color: hasMismatch ? '#d9a857' : '#aeb7c2' }}>
+                        {syncReport.matchedCount} matched candles ({syncReport.syncRatio.toFixed(1)}%
+                        synced)
+                        {hasMismatch
+                          ? ` · ${syncReport.ceOnlyCount} CE-only, ${syncReport.peOnlyCount} PE-only dropped`
+                          : ''}
+                      </span>
+                    )}
+                    <span>OHLC = exact timestamp sum (CE + PE)</span>
+                    {loadingCandles && <span style={{ color: '#ece8df' }}>Updating…</span>}
+                    <button
+                      type="button"
+                      className="ol-link"
+                      onClick={() => setView('settings')}
+                    >
+                      Change source
+                    </button>
+                  </div>
+
+                  <OptionsChartSuite
+                    candles={combinedCandles}
+                    indicators={combIndicators}
+                    height={focusCombined ? 540 : 410}
+                    showHeader={false}
+                  />
+                </section>
+
+                {/* Individual CE & PE Leg Panels Below */}
+                {!focusCombined && (
+                  <div className="ol-legs">
+                    <section className="ol-pnl">
+                      <header className="ol-pnl-header" style={{ height: 36 }}>
+                        <button
+                          type="button"
+                          onClick={() => setCeOpen((o) => !o)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            color: '#e6eaef',
+                            fontWeight: 500,
+                            fontSize: 13,
+                            flex: 1,
+                          }}
+                        >
+                          <ChevronDown
+                            size={14}
+                            style={{
+                              color: '#8691a0',
+                              transform: ceOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                              transition: 'transform 0.15s',
+                            }}
+                          />
+                          <span className="ol-leg-dot ce" />
+                          {underlying} {ceStrike ?? '—'} CE
+                        </button>
+                        <span style={{ fontSize: 12, color: '#aeb7c2', paddingRight: 8 }}>
+                          {latestCeClose !== null ? latestCeClose.toFixed(2) : '—'}
+                        </span>
+                      </header>
+                      {ceOpen && (
+                        <OptionsChartSuite
+                          candles={ceCandles}
+                          indicators={ceIndicators}
+                          height={210}
+                          compact
+                          showVolume={false}
+                          showHeader={false}
+                        />
+                      )}
+                    </section>
+
+                    <section className="ol-pnl">
+                      <header className="ol-pnl-header" style={{ height: 36 }}>
+                        <button
+                          type="button"
+                          onClick={() => setPeOpen((o) => !o)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            color: '#e6eaef',
+                            fontWeight: 500,
+                            fontSize: 13,
+                            flex: 1,
+                          }}
+                        >
+                          <ChevronDown
+                            size={14}
+                            style={{
+                              color: '#8691a0',
+                              transform: peOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                              transition: 'transform 0.15s',
+                            }}
+                          />
+                          <span className="ol-leg-dot pe" />
+                          {underlying} {peStrike ?? '—'} PE
+                        </button>
+                        <span style={{ fontSize: 12, color: '#aeb7c2', paddingRight: 8 }}>
+                          {latestPeClose !== null ? latestPeClose.toFixed(2) : '—'}
+                        </span>
+                      </header>
+                      {peOpen && (
+                        <OptionsChartSuite
+                          candles={peCandles}
+                          indicators={peIndicators}
+                          height={210}
+                          compact
+                          showVolume={false}
+                          showHeader={false}
+                        />
+                      )}
+                    </section>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Indicator Panel */}
+              {showSide && (
+                <IndicatorPanel indicators={indicators} onChange={setIndicators} />
+              )}
+            </div>
+          </section>
+        ) : view === 'overview' ? (
+          /* ===================== OVERVIEW ===================== */
+          <section className="ol-view-scroll">
+            <div className="ol-pad">
+              <dl className="ol-figures">
+                <div>
+                  <dt>Latest data</dt>
+                  <dd>
+                    {latestDate}
+                    <small>Active expiry {expiry || '—'}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Sessions</dt>
+                  <dd>
+                    {meta?.dates?.length ?? 0}
+                    <small>Loaded in {timeframe}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Expiries</dt>
+                  <dd>
+                    {meta?.expiries?.length ?? 0}
+                    <small>{underlying} contracts</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Strikes</dt>
+                  <dd>
+                    {meta?.strikes?.length ?? 0}
+                    <small>CE &amp; PE pairs</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Stored rows</dt>
+                  <dd>
+                    {(meta?.totalCandles ?? 0).toLocaleString()}
+                    <small>SQLite options_ohlc</small>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="ol-jump">
+                <div>
+                  <h2>Continue in the backtesting studio</h2>
+                  <p>
+                    {ceStrike ?? '—'} CE + {peStrike ?? '—'} PE · {timeframe} combined premium chart
+                  </p>
+                  <button
+                    type="button"
+                    className="ol-btn primary"
+                    style={{ gridRow: '1 / 3', gridColumn: 2 }}
+                    onClick={() => setView('studio')}
+                  >
+                    Open studio
+                  </button>
+                </div>
+                <div>
+                  <h2>Browse contracts</h2>
+                  <p>Inspect every individual CE and PE strike candle series for gaps.</p>
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    style={{ gridRow: '1 / 3', gridColumn: 2 }}
+                    onClick={() => setView('historical')}
+                  >
+                    Open historical data
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ marginTop: 32 }}>
+                <h2 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
+                  Available expiries
+                </h2>
+                <table className="ol-table">
+                  <thead>
+                    <tr>
+                      <th style={{ paddingLeft: 0 }}>Expiry</th>
+                      <th>Underlying</th>
+                      <th className="n">Strikes</th>
+                      <th>Timeframes</th>
+                      <th className="n">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(meta?.expiries || []).map((exp) => (
+                      <tr key={exp}>
+                        <td style={{ paddingLeft: 0, fontWeight: 500 }}>{exp}</td>
+                        <td style={{ color: '#aeb7c2' }}>{underlying}</td>
+                        <td className="n">{meta?.strikes?.length ?? 0}</td>
+                        <td style={{ color: '#aeb7c2' }}>
+                          {(meta?.timeframes || []).join(', ')}
+                        </td>
+                        <td className="n">
+                          <button
+                            type="button"
+                            className="ol-link"
+                            onClick={() => {
+                              setExpiry(exp);
+                              fetchMeta({ underlying, expiry: exp, timeframe });
+                              setView('historical');
+                            }}
+                          >
+                            Open chain
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        ) : view === 'historical' ? (
+          /* ===================== HISTORICAL DATA ===================== */
+          <section className="ol-studio">
+            <div className="ol-bar">
+              <label className="ol-field" style={{ width: 140 }}>
+                <span>Expiry</span>
+                <select
+                  className="ol-select"
+                  value={expiry}
+                  onChange={(e) => {
+                    setExpiry(e.target.value);
+                    fetchMeta({ underlying, expiry: e.target.value, timeframe });
+                  }}
+                >
+                  {(meta?.expiries || []).map((exp) => (
+                    <option key={exp} value={exp}>
+                      {exp}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="ol-field" style={{ width: 140 }}>
+                <span>Session</span>
+                <select
+                  className="ol-select"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                >
+                  <option value="ALL">All sessions</option>
+                  {(meta?.dates || []).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="ol-field">
+                <span>Option type</span>
+                <div className="ol-seg">
+                  {(
+                    [
+                      ['', 'Both'],
+                      ['CE', 'CE'],
+                      ['PE', 'PE'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={histType === val}
+                      onClick={() => setHistType(val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="ol-field" style={{ width: 220 }}>
+                <span>Search</span>
+                <div style={{ position: 'relative' }}>
+                  <Search
+                    size={14}
+                    style={{
+                      position: 'absolute',
+                      left: 10,
+                      top: 9,
+                      color: '#8691a0',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  <input
+                    type="search"
+                    className="ol-input"
+                    style={{ paddingLeft: 32 }}
+                    placeholder="Strike or symbol"
+                    value={histQuery}
+                    onChange={(e) => setHistQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="ol-view-scroll">
+              <table className="ol-table">
+                <thead>
+                  <tr>
+                    <th style={{ paddingLeft: 20 }}>Instrument</th>
+                    <th className="n">Strike</th>
+                    <th>Type</th>
+                    <th>Expiry</th>
+                    <th>09:15 to 15:30</th>
+                    <th>Status</th>
+                    <th className="n" style={{ paddingRight: 20 }}>
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {histRows.map((row) => (
+                    <tr key={`${row.strike}-${row.type}`}>
+                      <td style={{ paddingLeft: 20 }}>
+                        <span className={`ol-inst ${row.type.toLowerCase()}`}>{row.symbol}</span>
+                      </td>
+                      <td className="n">{row.strike.toLocaleString('en-IN')}</td>
+                      <td style={{ color: row.type === 'CE' ? '#7ea9e6' : '#c99ade' }}>
+                        {row.type}
+                      </td>
+                      <td style={{ color: '#aeb7c2' }}>{expiry}</td>
+                      <td style={{ width: '18%' }}>
+                        <span className="ol-strip" />
+                      </td>
+                      <td>
+                        <span className="ol-tag ok">Complete</span>
+                      </td>
+                      <td className="n" style={{ paddingRight: 20 }}>
+                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="ol-btn"
+                            style={{ height: 26, fontSize: 12, padding: '0 9px' }}
+                            onClick={() => inspectContract(row.strike, row.type)}
+                          >
+                            Inspect chart
+                          </button>
+                          <button
+                            type="button"
+                            className="ol-btn quiet"
+                            style={{ height: 26, fontSize: 12, padding: '0 9px' }}
+                            onClick={() => {
+                              if (row.type === 'CE') setCeStrike(row.strike);
+                              else setPeStrike(row.strike);
+                              setView('studio');
+                            }}
+                          >
+                            Use in studio
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : (
+          /* ===================== DATA & SETTINGS ===================== */
+          <section className="ol-view-scroll">
+            <div className="ol-pad" style={{ maxWidth: 1020 }}>
+              <div className="ol-sec">
+                <div>
+                  <h2>Data source</h2>
+                  <p>
+                    Switch between the built-in synthetic chain and your own live REST API via{' '}
+                    <code>.env.local</code>.
+                  </p>
+                </div>
+                <div className="ol-adp">
+                  <div
+                    className={`ol-adp-item ${meta?.providerMode !== 'external-api' ? 'active' : ''}`}
+                  >
+                    <Database size={16} color="#8691a0" />
+                    <div>
+                      <div style={{ fontWeight: 500 }}>Built-in demo chain (SQLite)</div>
+                      <div style={{ fontSize: 12, color: '#8691a0' }}>
+                        Realistic multi-strike NIFTY option prices for testing all charts &amp;
+                        indicators.
+                      </div>
+                    </div>
+                    <span className="ol-tag ok">
+                      {meta?.providerMode !== 'external-api' ? 'Active' : 'Fallback'}
+                    </span>
+                  </div>
+                  <div
+                    className={`ol-adp-item ${meta?.providerMode === 'external-api' ? 'active' : ''}`}
+                  >
+                    <ChevronRight size={16} color="#8691a0" />
+                    <div>
+                      <div style={{ fontWeight: 500 }}>External REST API</div>
+                      <div style={{ fontSize: 12, color: '#8691a0' }}>
+                        Set <code>OPTIONS_API_BASE_URL</code> and <code>OPTIONS_API_KEY</code> in{' '}
+                        <code>.env.local</code>, then map fields inside{' '}
+                        <code>lib/options/provider.ts</code>.
+                      </div>
+                    </div>
+                    <span className={`ol-tag ${meta?.providerMode === 'external-api' ? 'ok' : ''}`}>
+                      {meta?.providerMode === 'external-api' ? 'Connected' : 'Not configured'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="ol-sec">
+                <div>
+                  <h2>Sync &amp; storage</h2>
+                  <p>Populate or refresh historical option candles inside SQLite.</p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="ol-btn primary"
+                    disabled={seeding}
+                    onClick={() => handleSeed(false)}
+                  >
+                    <RefreshCw size={14} className={seeding ? 'animate-spin' : ''} />
+                    {seeding ? 'Syncing...' : meta?.providerMode === 'external-api' ? 'Sync API data' : 'Refresh demo chain'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    disabled={seeding}
+                    onClick={() => handleSeed(true)}
+                  >
+                    Reset &amp; re-seed
+                  </button>
+                  <span style={{ color: '#8691a0', fontSize: 12 }}>
+                    {(meta?.totalCandles ?? 0).toLocaleString()} candles currently stored
+                  </span>
+                </div>
+              </div>
+
+              <div className="ol-sec">
+                <div>
+                  <h2>Combined OHLC method</h2>
+                  <p>How CE and PE candles are combined before indicators run.</p>
+                </div>
+                <div style={{ color: '#aeb7c2', fontSize: 13, lineHeight: 1.6 }}>
+                  <p style={{ margin: '0 0 8px' }}>
+                    Strict timestamp synchronization: candles are matched by exact Unix timestamp
+                    only. Mismatched or single-leg candles are excluded and reported explicitly.
+                  </p>
+                  <div style={{ fontFamily: 'monospace', fontSize: 12, color: '#e6eaef' }}>
+                    Open = CE Open + PE Open · High = CE High + PE High · Low = CE Low + PE Low ·
+                    Close = CE Close + PE Close
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Contract Inspector Slide-Over Drawer */}
+      {drawerContract && (
+        <div
+          className="ol-drawer-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDrawerContract(null);
+          }}
+        >
+          <div className="ol-drawer" role="dialog" aria-label="Contract chart inspector">
+            <div className="ol-drawer-head">
+              <span className={`ol-inst ${drawerContract.type.toLowerCase()}`}>
+                {underlying} {expiry} {drawerContract.strike} {drawerContract.type}
+              </span>
+              <span style={{ color: '#8691a0', fontSize: 12 }}>{timeframe}</span>
+              <button
+                type="button"
+                className="ol-ico"
+                style={{ marginLeft: 'auto' }}
+                onClick={() => setDrawerContract(null)}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <dl className="ol-drawer-facts">
+              <div>
+                <dt>Candles</dt>
+                <dd>{drawerContract.candles.length}</dd>
+              </div>
+              <div>
+                <dt>Latest close</dt>
+                <dd>
+                  {drawerContract.candles.length
+                    ? drawerContract.candles[drawerContract.candles.length - 1].close.toFixed(2)
+                    : '—'}
+                </dd>
+              </div>
+            </dl>
+
+            <div style={{ padding: 12, overflow: 'hidden' }}>
+              {drawerContract.loading ? (
+                <div
+                  style={{
+                    height: 360,
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: '#8691a0',
+                  }}
+                >
+                  Loading candles…
+                </div>
+              ) : (
+                <OptionsChartSuite
+                  candles={drawerContract.candles}
+                  height={380}
+                  showHeader={false}
+                />
+              )}
+            </div>
+
+            <div className="ol-drawer-foot">
+              <span className="ol-tag ok">Exact timestamp OHLC</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="ol-btn primary"
+                  onClick={() => {
+                    if (drawerContract.type === 'CE') setCeStrike(drawerContract.strike);
+                    else setPeStrike(drawerContract.strike);
+                    setDrawerContract(null);
+                    setView('studio');
+                  }}
+                >
+                  Use as {drawerContract.type} leg in studio
+                </button>
+                <button
+                  type="button"
+                  className="ol-btn"
+                  onClick={() => setDrawerContract(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

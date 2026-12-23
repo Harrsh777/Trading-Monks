@@ -111,6 +111,15 @@ export default function BacktestPage() {
           </div>
           <div className="flex gap-3">
             <a
+              href="/backtest/options"
+              className="bg-gradient-to-r from-[#D6B574] via-[#F6E9C4] to-[#D6B574] text-[#08090B] px-5 py-3 rounded-lg font-bold hover:shadow-lg hover:shadow-[#D6B574]/30 transition-all duration-300 flex items-center gap-2"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+              </svg>
+              Options Strangle
+            </a>
+            <a
               href="/backtest/live"
               className="bg-[#1a1c20] border border-[#D6B574]/30 text-[#D6B574] px-5 py-3 rounded-lg font-semibold hover:bg-[#D6B574]/10 transition-all duration-300 flex items-center gap-2"
             >
@@ -122,7 +131,7 @@ export default function BacktestPage() {
             </a>
             <a
               href="/backtest/manual"
-              className="bg-gradient-to-r from-[#D6B574] to-[#C9A961] text-[#08090B] px-5 py-3 rounded-lg font-semibold hover:shadow-lg hover:shadow-[#D6B574]/30 transition-all duration-300 flex items-center gap-2"
+              className="bg-[#1a1c20] border border-[#D6B574]/30 text-[#D6B574] px-5 py-3 rounded-lg font-semibold hover:bg-[#D6B574]/10 transition-all duration-300 flex items-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
