@@ -43,6 +43,7 @@ interface OptionsChartSuiteProps {
   showVolume?: boolean;
   showHeader?: boolean;
   accentColor?: string;
+  chartStyle?: 'candles' | 'line';
 }
 
 function formatISTDateTime(unixSec: number): string {
@@ -156,6 +157,7 @@ export default function OptionsChartSuite({
   compact = false,
   showVolume = true,
   showHeader = true,
+  chartStyle = 'candles',
 }: OptionsChartSuiteProps) {
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const mainChartRef = useRef<IChartApi | null>(null);
@@ -338,14 +340,22 @@ export default function OptionsChartSuite({
     );
     mainChartRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#52b69c',
-      downColor: '#dc7472',
-      borderVisible: false,
-      wickUpColor: '#52b69c',
-      wickDownColor: '#dc7472',
-    });
-    candleSeriesRef.current = candleSeries;
+    const mainSeries =
+      chartStyle === 'line'
+        ? chart.addSeries(LineSeries, {
+            color: '#d6b574',
+            lineWidth: 2,
+            priceLineVisible: true,
+            lastValueVisible: true,
+          })
+        : chart.addSeries(CandlestickSeries, {
+            upColor: '#52b69c',
+            downColor: '#dc7472',
+            borderVisible: false,
+            wickUpColor: '#52b69c',
+            wickDownColor: '#dc7472',
+          });
+    candleSeriesRef.current = mainSeries;
 
     if (showVolume) {
       const volSeries = chart.addSeries(HistogramSeries, {
@@ -373,6 +383,7 @@ export default function OptionsChartSuite({
       }
     });
 
+    let lastWidth = Math.floor(container.clientWidth);
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.floor(entry.contentRect.width);
@@ -381,6 +392,10 @@ export default function OptionsChartSuite({
           for (const ch of Object.values(oscChartsRef.current)) {
             ch.applyOptions({ width: w });
           }
+          if (lastWidth <= 100) {
+            mainChartRef.current.timeScale().fitContent();
+          }
+          lastWidth = w;
         }
       }
     });
@@ -394,7 +409,7 @@ export default function OptionsChartSuite({
       mainChartRef.current = null;
       chart.remove();
     };
-  }, [height, showVolume]);
+  }, [height, showVolume, chartStyle]);
 
   useEffect(() => {
     if (!mainChartRef.current) return;
@@ -423,15 +438,24 @@ export default function OptionsChartSuite({
       return;
     }
 
-    candleSeries.setData(
-      candles.map((c) => ({
-        time: c.timestamp as UTCTimestamp,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }))
-    );
+    if (chartStyle === 'line') {
+      candleSeries.setData(
+        candles.map((c) => ({
+          time: c.timestamp as UTCTimestamp,
+          value: c.close,
+        }))
+      );
+    } else {
+      candleSeries.setData(
+        candles.map((c) => ({
+          time: c.timestamp as UTCTimestamp,
+          open: c.open,
+          high: c.high,
+          low: c.low,
+          close: c.close,
+        }))
+      );
+    }
 
     if (volumeSeriesRef.current) {
       volumeSeriesRef.current.setData(
@@ -532,7 +556,23 @@ export default function OptionsChartSuite({
 
     overlaySeriesRef.current = added;
     chart.timeScale().fitContent();
-  }, [candles, computedOverlays]);
+
+    const rafId = requestAnimationFrame(() => {
+      const container = mainContainerRef.current;
+      const activeChart = mainChartRef.current;
+      if (!container || !activeChart) return;
+      const w = Math.floor(container.clientWidth);
+      if (w > 100) {
+        activeChart.applyOptions({ width: w });
+        for (const ch of Object.values(oscChartsRef.current)) {
+          ch.applyOptions({ width: w });
+        }
+      }
+      activeChart.timeScale().fitContent();
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [candles, computedOverlays, chartStyle]);
 
   useEffect(() => {
     const activeIds = new Set(computedOscillators.map((o) => o.config.id));

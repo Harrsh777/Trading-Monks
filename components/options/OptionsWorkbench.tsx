@@ -147,6 +147,10 @@ export default function OptionsWorkbench() {
   const [peStrike, setPeStrike] = useState<number | null>(null);
   const [ceRelStrike, setCeRelStrike] = useState<string>('ATM');
   const [peRelStrike, setPeRelStrike] = useState<string>('ATM');
+  const [strikeMode, setStrikeMode] = useState<'relative' | 'exact'>('relative');
+  const [ceExactInput, setCeExactInput] = useState<string>('');
+  const [peExactInput, setPeExactInput] = useState<string>('');
+  const [chartStyle, setChartStyle] = useState<'candles' | 'line'>('candles');
   const isSupabaseMode = meta?.dataSource === 'supabase';
 
   const [combinedCandles, setCombinedCandles] = useState<CombinedOHLCBar[]>([]);
@@ -268,24 +272,36 @@ export default function OptionsWorkbench() {
 
   const fetchCombined = useCallback(async () => {
     if (isSupabaseMode) {
-      if (!ceRelStrike || !peRelStrike) {
-        setCombinedCandles([]);
-        setCeCandles([]);
-        setPeCandles([]);
-        setSyncReport(null);
-        return;
+      const qs = new URLSearchParams({
+        underlying,
+        timeframe,
+        date: selectedDate,
+        warmupBars: '100',
+      });
+
+      if (strikeMode === 'exact') {
+        const ceVal = Number(ceExactInput);
+        const peVal = Number(peExactInput);
+        if (!Number.isFinite(ceVal) || ceVal <= 0 || !Number.isFinite(peVal) || peVal <= 0) {
+          return;
+        }
+        qs.set('ceStrike', String(ceVal));
+        qs.set('peStrike', String(peVal));
+      } else {
+        if (!ceRelStrike || !peRelStrike) {
+          setCombinedCandles([]);
+          setCeCandles([]);
+          setPeCandles([]);
+          setSyncReport(null);
+          return;
+        }
+        qs.set('ceRelativeStrike', ceRelStrike);
+        qs.set('peRelativeStrike', peRelStrike);
       }
+
       setLoadingCandles(true);
       setError('');
       try {
-        const qs = new URLSearchParams({
-          underlying,
-          ceRelativeStrike: ceRelStrike,
-          peRelativeStrike: peRelStrike,
-          timeframe,
-          date: selectedDate,
-          warmupBars: '100',
-        });
         const res = await fetch(`/api/options/combined?${qs.toString()}`);
         const data = await res.json();
         if (!data.success) {
@@ -296,8 +312,14 @@ export default function OptionsWorkbench() {
         setCeCandles(data.ceCandles || []);
         setPeCandles(data.peCandles || []);
         setSyncReport(data.syncReport || null);
-        if (typeof data.ceStrike === 'number' && data.ceStrike > 0) setCeStrike(data.ceStrike);
-        if (typeof data.peStrike === 'number' && data.peStrike > 0) setPeStrike(data.peStrike);
+        if (typeof data.ceStrike === 'number' && data.ceStrike > 0) {
+          setCeStrike(data.ceStrike);
+          if (strikeMode === 'relative') setCeExactInput(String(data.ceStrike));
+        }
+        if (typeof data.peStrike === 'number' && data.peStrike > 0) {
+          setPeStrike(data.peStrike);
+          if (strikeMode === 'relative') setPeExactInput(String(data.peStrike));
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to fetch candles');
       } finally {
@@ -340,7 +362,7 @@ export default function OptionsWorkbench() {
     } finally {
       setLoadingCandles(false);
     }
-  }, [isSupabaseMode, ceRelStrike, peRelStrike, underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
+  }, [isSupabaseMode, strikeMode, ceExactInput, peExactInput, ceRelStrike, peRelStrike, underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
 
   useEffect(() => {
     fetchCombined();
@@ -370,6 +392,26 @@ export default function OptionsWorkbench() {
 
   // Strike stepping helpers
   const stepStrike = (leg: 'ce' | 'pe', dir: -1 | 1) => {
+    if (isSupabaseMode && strikeMode === 'exact') {
+      const step = dir * 50;
+      if (leg === 'ce') {
+        const next = Math.max(50, (Number(ceExactInput) || ceStrike || 25000) + step);
+        setCeExactInput(String(next));
+        if (linkStrikes) {
+          const nextPe = Math.max(50, (Number(peExactInput) || peStrike || 25000) + step);
+          setPeExactInput(String(nextPe));
+        }
+      } else {
+        const next = Math.max(50, (Number(peExactInput) || peStrike || 25000) + step);
+        setPeExactInput(String(next));
+        if (linkStrikes) {
+          const nextCe = Math.max(50, (Number(ceExactInput) || ceStrike || 25000) + step);
+          setCeExactInput(String(nextCe));
+        }
+      }
+      return;
+    }
+
     if (isSupabaseMode) {
       const rels = meta?.relativeStrikes || ['ATM'];
       const shiftRel = (current: string, d: number) => {
@@ -691,28 +733,41 @@ export default function OptionsWorkbench() {
                   >
                     <Minus size={13} />
                   </button>
-                  <select
-                    id="ol-ce"
-                    className="ol-select"
-                    style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
-                    value={isSupabaseMode ? ceRelStrike : (ceStrike ?? '')}
-                    onChange={(e) => {
-                      if (isSupabaseMode) setCeRelStrike(e.target.value);
-                      else setCeStrike(Number(e.target.value));
-                    }}
-                  >
-                    {isSupabaseMode
-                      ? (meta?.relativeStrikes || ['ATM']).map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))
-                      : (meta?.strikes || []).map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                  </select>
+                  {isSupabaseMode && strikeMode === 'exact' ? (
+                    <input
+                      id="ol-ce"
+                      type="number"
+                      step={50}
+                      className="ol-select"
+                      style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
+                      value={ceExactInput}
+                      onChange={(e) => setCeExactInput(e.target.value)}
+                      placeholder="25500"
+                    />
+                  ) : (
+                    <select
+                      id="ol-ce"
+                      className="ol-select"
+                      style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
+                      value={isSupabaseMode ? ceRelStrike : (ceStrike ?? '')}
+                      onChange={(e) => {
+                        if (isSupabaseMode) setCeRelStrike(e.target.value);
+                        else setCeStrike(Number(e.target.value));
+                      }}
+                    >
+                      {isSupabaseMode
+                        ? (meta?.relativeStrikes || ['ATM']).map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))
+                        : (meta?.strikes || []).map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                    </select>
+                  )}
                   <button
                     type="button"
                     className="ol-step"
@@ -737,28 +792,41 @@ export default function OptionsWorkbench() {
                   >
                     <Minus size={13} />
                   </button>
-                  <select
-                    id="ol-pe"
-                    className="ol-select"
-                    style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
-                    value={isSupabaseMode ? peRelStrike : (peStrike ?? '')}
-                    onChange={(e) => {
-                      if (isSupabaseMode) setPeRelStrike(e.target.value);
-                      else setPeStrike(Number(e.target.value));
-                    }}
-                  >
-                    {isSupabaseMode
-                      ? (meta?.relativeStrikes || ['ATM']).map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))
-                      : (meta?.strikes || []).map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                  </select>
+                  {isSupabaseMode && strikeMode === 'exact' ? (
+                    <input
+                      id="ol-pe"
+                      type="number"
+                      step={50}
+                      className="ol-select"
+                      style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
+                      value={peExactInput}
+                      onChange={(e) => setPeExactInput(e.target.value)}
+                      placeholder="25000"
+                    />
+                  ) : (
+                    <select
+                      id="ol-pe"
+                      className="ol-select"
+                      style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
+                      value={isSupabaseMode ? peRelStrike : (peStrike ?? '')}
+                      onChange={(e) => {
+                        if (isSupabaseMode) setPeRelStrike(e.target.value);
+                        else setPeStrike(Number(e.target.value));
+                      }}
+                    >
+                      {isSupabaseMode
+                        ? (meta?.relativeStrikes || ['ATM']).map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))
+                        : (meta?.strikes || []).map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                    </select>
+                  )}
                   <button
                     type="button"
                     className="ol-step"
@@ -770,7 +838,31 @@ export default function OptionsWorkbench() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                {isSupabaseMode && (
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    onClick={() => {
+                      if (strikeMode === 'relative') {
+                        if (ceStrike && !ceExactInput) setCeExactInput(String(ceStrike));
+                        if (peStrike && !peExactInput) setPeExactInput(String(peStrike));
+                        setStrikeMode('exact');
+                      } else {
+                        setStrikeMode('relative');
+                      }
+                    }}
+                    title="Toggle between relative ATM±N strikes and exact numeric strike input"
+                    style={{
+                      fontSize: 11,
+                      padding: '0 9px',
+                      color: strikeMode === 'exact' ? '#f1dca8' : undefined,
+                      borderColor: strikeMode === 'exact' ? 'rgba(214,181,116,0.45)' : undefined,
+                    }}
+                  >
+                    {strikeMode === 'exact' ? 'Exact' : 'ATM±'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="ol-btn"
@@ -820,6 +912,50 @@ export default function OptionsWorkbench() {
                     </h2>
 
                     <div className="ol-tools">
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          border: '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: 6,
+                          overflow: 'hidden',
+                          height: 28,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setChartStyle('candles')}
+                          aria-pressed={chartStyle === 'candles'}
+                          style={{
+                            padding: '0 9px',
+                            fontSize: 11,
+                            fontWeight: 500,
+                            background: chartStyle === 'candles' ? 'rgba(214, 181, 116, 0.2)' : 'transparent',
+                            color: chartStyle === 'candles' ? '#f1dca8' : '#8691a0',
+                            border: 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Candles
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChartStyle('line')}
+                          aria-pressed={chartStyle === 'line'}
+                          style={{
+                            padding: '0 9px',
+                            fontSize: 11,
+                            fontWeight: 500,
+                            background: chartStyle === 'line' ? 'rgba(214, 181, 116, 0.2)' : 'transparent',
+                            color: chartStyle === 'line' ? '#f1dca8' : '#8691a0',
+                            border: 'none',
+                            borderLeft: '1px solid rgba(255,255,255,0.1)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Line
+                        </button>
+                      </div>
+                      <span className="ol-tools-sep" />
                       <button
                         type="button"
                         className="ol-ico"
@@ -870,12 +1006,40 @@ export default function OptionsWorkbench() {
                     </button>
                   </div>
 
-                  <OptionsChartSuite
-                    candles={combinedCandles}
-                    indicators={combIndicators}
-                    height={focusCombined ? 540 : 410}
-                    showHeader={false}
-                  />
+                  <div style={{ position: 'relative' }}>
+                    {(loadingMeta || loadingCandles) && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          zIndex: 20,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 10,
+                          background: 'rgba(20, 24, 30, 0.78)',
+                          backdropFilter: 'blur(3px)',
+                          color: '#ece8df',
+                          fontSize: 13,
+                        }}
+                      >
+                        <RefreshCw size={20} className="animate-spin" style={{ color: '#d6b574' }} />
+                        <span>
+                          {loadingMeta
+                            ? 'Loading 3-year NIFTY options metadata from Supabase…'
+                            : `Loading ${underlying} ${ceRelStrike} CE + ${peRelStrike} PE candles…`}
+                        </span>
+                      </div>
+                    )}
+                    <OptionsChartSuite
+                      candles={combinedCandles}
+                      indicators={combIndicators}
+                      height={focusCombined ? 540 : 410}
+                      showHeader={false}
+                      chartStyle={chartStyle}
+                    />
+                  </div>
                 </section>
 
                 {/* Individual CE & PE Leg Panels Below */}
@@ -919,6 +1083,7 @@ export default function OptionsWorkbench() {
                           compact
                           showVolume={false}
                           showHeader={false}
+                          chartStyle={chartStyle}
                         />
                       )}
                     </section>
@@ -961,6 +1126,7 @@ export default function OptionsWorkbench() {
                           compact
                           showVolume={false}
                           showHeader={false}
+                          chartStyle={chartStyle}
                         />
                       )}
                     </section>
@@ -1389,6 +1555,7 @@ export default function OptionsWorkbench() {
                   candles={drawerContract.candles}
                   height={380}
                   showHeader={false}
+                  chartStyle={chartStyle}
                 />
               )}
             </div>
