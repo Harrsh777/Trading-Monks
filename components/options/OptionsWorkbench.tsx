@@ -152,6 +152,7 @@ export default function OptionsWorkbench() {
   const [peExactInput, setPeExactInput] = useState<string>('');
   const [availableStrikesForDate, setAvailableStrikesForDate] = useState<number[]>([]);
   const [chartStyle, setChartStyle] = useState<'candles' | 'line'>('candles');
+  const [sharedHoverTime, setSharedHoverTime] = useState<number | null>(null);
   const isSupabaseMode = meta?.dataSource === 'supabase';
 
   const [combinedCandles, setCombinedCandles] = useState<CombinedOHLCBar[]>([]);
@@ -1026,6 +1027,28 @@ export default function OptionsWorkbench() {
 
                   {/* Calc / Sync Integrity Strip */}
                   <div className="ol-calc">
+                    {(() => {
+                      const hoveredComb =
+                        sharedHoverTime !== null
+                          ? combinedCandles.find((c) => c.timestamp === sharedHoverTime)
+                          : combinedCandles[combinedCandles.length - 1];
+                      if (!hoveredComb) return null;
+                      const istStr = new Intl.DateTimeFormat('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                      }).format(new Date(hoveredComb.timestamp * 1000));
+                      return (
+                        <span style={{ color: '#ece8df', fontWeight: 500 }}>
+                          {istStr} · <span style={{ color: '#6cc4cd' }}>CE {hoveredComb.ceClose.toFixed(2)}</span> +{' '}
+                          <span style={{ color: '#c99ade' }}>PE {hoveredComb.peClose.toFixed(2)}</span> ={' '}
+                          <span style={{ color: '#f1dca8' }}>{hoveredComb.close.toFixed(2)}</span>
+                        </span>
+                      );
+                    })()}
                     {syncReport && (
                       <span style={{ color: hasMismatch ? '#d9a857' : '#aeb7c2' }}>
                         {syncReport.matchedCount} matched candles ({syncReport.syncRatio.toFixed(1)}%
@@ -1078,6 +1101,8 @@ export default function OptionsWorkbench() {
                       height={focusCombined ? 540 : 410}
                       showHeader={false}
                       chartStyle={chartStyle}
+                      externalHoveredTime={sharedHoverTime}
+                      onHoverTime={setSharedHoverTime}
                     />
                   </div>
                 </section>
@@ -1124,6 +1149,8 @@ export default function OptionsWorkbench() {
                           showVolume={false}
                           showHeader={false}
                           chartStyle={chartStyle}
+                          externalHoveredTime={sharedHoverTime}
+                          onHoverTime={setSharedHoverTime}
                         />
                       )}
                     </section>
@@ -1167,6 +1194,8 @@ export default function OptionsWorkbench() {
                           showVolume={false}
                           showHeader={false}
                           chartStyle={chartStyle}
+                          externalHoveredTime={sharedHoverTime}
+                          onHoverTime={setSharedHoverTime}
                         />
                       )}
                     </section>

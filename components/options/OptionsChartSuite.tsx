@@ -51,6 +51,8 @@ interface OptionsChartSuiteProps {
   showHeader?: boolean;
   accentColor?: string;
   chartStyle?: 'candles' | 'line';
+  externalHoveredTime?: number | null;
+  onHoverTime?: (time: number | null) => void;
 }
 
 function formatISTDateTime(unixSec: number): string {
@@ -165,6 +167,8 @@ export default function OptionsChartSuite({
   showVolume = true,
   showHeader = true,
   chartStyle = 'candles',
+  externalHoveredTime,
+  onHoverTime,
 }: OptionsChartSuiteProps) {
   const mainContainerRef = useRef<HTMLDivElement | null>(null);
   const mainChartRef = useRef<IChartApi | null>(null);
@@ -176,7 +180,16 @@ export default function OptionsChartSuite({
   const oscChartsRef = useRef<Record<string, IChartApi>>({});
   const isSyncingRef = useRef(false);
 
-  const [hoveredTime, setHoveredTime] = useState<number | null>(null);
+  const [localHoveredTime, setLocalHoveredTime] = useState<number | null>(null);
+  const hoveredTime = externalHoveredTime !== undefined ? externalHoveredTime : localHoveredTime;
+  const onHoverTimeRef = useRef(onHoverTime);
+  useEffect(() => {
+    onHoverTimeRef.current = onHoverTime;
+  }, [onHoverTime]);
+  const setHoveredTime = (t: number | null) => {
+    if (onHoverTimeRef.current) onHoverTimeRef.current(t);
+    else setLocalHoveredTime(t);
+  };
 
   const visibleIndicators = useMemo(
     () => indicators.filter((ind) => ind.visible),
@@ -413,6 +426,28 @@ export default function OptionsChartSuite({
     }
     return candles[candles.length - 1];
   }, [candles, hoveredTime, barByTime]);
+
+  // Sync visual crosshair line when hovering another linked chart (Combined <-> CE <-> PE)
+  useEffect(() => {
+    const chart = mainChartRef.current;
+    const series = candleSeriesRef.current;
+    if (!chart || !series || externalHoveredTime === undefined) return;
+    if (externalHoveredTime === null) {
+      try {
+        chart.clearCrosshairPosition();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    const bar = barByTime.get(externalHoveredTime);
+    if (!bar) return;
+    try {
+      chart.setCrosshairPosition(bar.close, externalHoveredTime as UTCTimestamp, series);
+    } catch {
+      // ignore if outside visible range
+    }
+  }, [externalHoveredTime, barByTime]);
 
   const syncLogicalRange = (sourceChart: IChartApi, range: LogicalRange | null) => {
     if (!range || isSyncingRef.current) return;

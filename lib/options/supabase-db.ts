@@ -131,10 +131,41 @@ export async function getSupabaseOptionsSummary(underlying: string = 'NIFTY', ti
 
   const dates = Array.from(dateSet).sort();
   const relativeStrikes = sortRelativeStrikes(Array.from(strikeSet));
-  const expiryDates = dates.filter((d) => {
-    const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
-    return d < '2025-09-01' ? dow === 4 : dow === 2;
-  });
+
+  // Derive exact weekly expiry dates, rolling back to the preceding trading day
+  // when a scheduled expiry (Thursday pre-Sep 2025, Tuesday Sep 2025+) falls on a market holiday.
+  const expirySet = new Set<string>();
+  if (dates.length > 0) {
+    const start = new Date(`${dates[0]}T00:00:00Z`);
+    const end = new Date(`${dates[dates.length - 1]}T00:00:00Z`);
+    // Helper: find latest trading date <= targetStr
+    const findTradingOnOrBefore = (targetStr: string): string | null => {
+      if (dateSet.has(targetStr)) return targetStr;
+      for (let i = dates.length - 1; i >= 0; i--) {
+        if (dates[i] <= targetStr) return dates[i];
+      }
+      return null;
+    };
+
+    const cur = new Date(start);
+    while (cur <= end) {
+      const iso = cur.toISOString().slice(0, 10);
+      const dow = cur.getUTCDay(); // 2 = Tuesday, 4 = Thursday
+      const isScheduledExpiry = iso < '2025-09-01' ? dow === 4 : dow === 2;
+      if (isScheduledExpiry) {
+        const actual = findTradingOnOrBefore(iso);
+        // Guard against picking a date more than 4 days earlier (missing whole week)
+        if (actual) {
+          const diffDays =
+            (new Date(`${iso}T00:00:00Z`).getTime() - new Date(`${actual}T00:00:00Z`).getTime()) /
+            86400000;
+          if (diffDays <= 4) expirySet.add(actual);
+        }
+      }
+      cur.setUTCDate(cur.getUTCDate() + 1);
+    }
+  }
+  const expiryDates = Array.from(expirySet).sort();
 
   return {
     dates,
