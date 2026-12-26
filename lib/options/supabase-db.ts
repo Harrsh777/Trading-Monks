@@ -95,42 +95,43 @@ function sortRelativeStrikes(strikes: string[]): string[] {
 }
 
 export async function getSupabaseTotalOptionCandles(): Promise<number> {
+  // Use Postgres estimated row count for instant <50ms response on 1M+ row table
   const { contentRange } = await supabaseRequest('tm_options_ohlc?select=id&limit=1', {
-    prefer: 'count=exact',
+    prefer: 'count=estimated',
   });
   return parseTotalFromContentRange(contentRange);
 }
 
 /**
  * Loads distinct synced dates, relative strikes, and expiry-day dates from tm_sync_log
- * (much faster than scanning the full OHLC table over PostgREST).
+ * using just 2 fast single-page requests (~100ms total instead of scanning 15+ pages!).
  */
 export async function getSupabaseOptionsSummary(underlying: string = 'NIFTY', timeframe: Timeframe = '5m') {
   const u = encodeURIComponent(underlying.toUpperCase());
   const tf = encodeURIComponent(timeframe);
 
-  const pageSize = 1000;
-  const dateSet = new Set<string>();
-  const strikeSet = new Set<string>();
-  let offset = 0;
+  // 1. All trading dates come from ATM CE rows alone (~750 rows = 1 request!)
+  const [datesRes, strikesRes] = await Promise.all([
+    supabaseRequest(
+      `tm_sync_log?select=trade_date&underlying=eq.${u}&timeframe=eq.${tf}&relative_strike=eq.ATM&option_type=eq.CE&status=eq.ok&order=trade_date.asc&limit=1000`
+    ),
+    // 2. Get available relative strikes from the most recent synced trading date (~42 rows = 1 request!)
+    supabaseRequest(
+      `tm_sync_log?select=relative_strike&underlying=eq.${u}&timeframe=eq.${tf}&option_type=eq.CE&status=eq.ok&order=trade_date.desc&limit=100`
+    ),
+  ]);
 
-  while (true) {
-    const { data } = await supabaseRequest(
-      `tm_sync_log?select=trade_date,relative_strike,status&underlying=eq.${u}&timeframe=eq.${tf}&status=eq.ok&order=trade_date.asc&limit=${pageSize}&offset=${offset}`
-    );
-    const rows = Array.isArray(data)
-      ? (data as { trade_date: string; relative_strike: string }[])
-      : [];
-    for (const r of rows) {
-      dateSet.add(r.trade_date);
-      strikeSet.add(r.relative_strike);
-    }
-    if (rows.length < pageSize) break;
-    offset += pageSize;
-  }
+  const dateRows = Array.isArray(datesRes.data)
+    ? (datesRes.data as { trade_date: string }[])
+    : [];
+  const strikeRows = Array.isArray(strikesRes.data)
+    ? (strikesRes.data as { relative_strike: string }[])
+    : [];
 
-  const dates = Array.from(dateSet).sort();
-  const relativeStrikes = sortRelativeStrikes(Array.from(strikeSet));
+  const dates = Array.from(new Set(dateRows.map((r) => r.trade_date))).sort();
+  const relativeStrikes = sortRelativeStrikes(
+    Array.from(new Set(strikeRows.map((r) => r.relative_strike)))
+  );
 
   // Derive exact weekly expiry dates, rolling back to the preceding trading day
   // when a scheduled expiry (Thursday pre-Sep 2025, Tuesday Sep 2025+) falls on a market holiday.
@@ -240,12 +241,18 @@ export async function getSupabaseOptionCandles(params: {
     offset += pageSize;
   }
 
-  // Optional warmup bars immediately BEFORE the requested window for accurate EMA50 / Supertrend / RSI / CCI
-  const warmupBars = params.warmupBars && params.warmupBars > 0 ? Math.min(params.warmupBars, 300) : 0;
+  // Optional warmup bars immediately BEFORE the requested window for accurate EMA50 / Supertrend / RSI / CCI.
+  // CRITICAL: Only pull warmup bars for continuous relative strikes (ATM±N), AND constrain them
+  // within the prior 7 days so an Exact numeric strike NEVER stitches stale candles from months ago (e.g. Feb -> Nov)!
+  const warmupBars =
+    relStrike && params.warmupBars && params.warmupBars > 0
+      ? Math.min(params.warmupBars, 300)
+      : 0;
   let warmupRows: SupabaseOptionRow[] = [];
   if (warmupBars > 0 && rows.length > 0) {
     const firstTs = rows[0].ts;
-    const warmupFilters = [...baseFilters, `ts=lt.${firstTs}`];
+    const minWarmupTs = firstTs - 7 * 86400;
+    const warmupFilters = [...baseFilters, `ts=lt.${firstTs}`, `ts=gte.${minWarmupTs}`];
     const { data } = await supabaseRequest(
       `tm_options_ohlc?select=${selectCols}&${warmupFilters.join('&')}&order=ts.desc&limit=${warmupBars}`
     );

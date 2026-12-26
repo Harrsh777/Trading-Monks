@@ -1099,7 +1099,7 @@ export default function OptionsChartSuite({
           </div>
         )}
 
-        {candles.length === 0 ? (
+        {candles.length === 0 && (
           <div
             style={{
               height,
@@ -1112,9 +1112,15 @@ export default function OptionsChartSuite({
           >
             No candles available for this selection.
           </div>
-        ) : (
-          <div ref={mainContainerRef} style={{ width: '100%', height }} />
         )}
+        <div
+          ref={mainContainerRef}
+          style={{
+            width: '100%',
+            height,
+            display: candles.length === 0 ? 'none' : 'block',
+          }}
+        />
       </div>
 
       {/* Synchronized Oscillator Sub-Panels (RSI & CCI) */}

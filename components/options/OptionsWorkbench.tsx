@@ -1532,14 +1532,6 @@ export default function OptionsWorkbench() {
                     <RefreshCw size={14} className={seeding ? 'animate-spin' : ''} />
                     {seeding ? 'Syncing...' : meta?.providerMode === 'external-api' ? 'Sync API data' : 'Refresh demo chain'}
                   </button>
-                  <button
-                    type="button"
-                    className="ol-btn"
-                    disabled={seeding}
-                    onClick={() => handleSeed(true)}
-                  >
-                    Reset &amp; re-seed
-                  </button>
                   <span style={{ color: '#8691a0', fontSize: 12 }}>
                     {(meta?.totalCandles ?? 0).toLocaleString()} candles currently stored
                   </span>
