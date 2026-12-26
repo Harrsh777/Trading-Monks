@@ -222,7 +222,7 @@ export default function AutomatedProofDashboard() {
               <ArrowLeft size={13} /> Backtest Hub
             </Link>
             <Link
-              href="/options"
+              href="/backtest/options"
               className="inline-flex items-center gap-1.5 rounded-full bg-[#d6b574]/15 px-4 py-2 text-xs font-medium text-[#f1dca8] border border-[#d6b574]/35 hover:bg-[#d6b574]/25"
             >
               <Layers size={13} /> Open Manual Testing Lab
