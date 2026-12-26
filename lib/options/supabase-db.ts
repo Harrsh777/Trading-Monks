@@ -128,7 +128,8 @@ export async function getSupabaseOptionsSummary(underlying: string = 'NIFTY', ti
     ? (strikesRes.data as { relative_strike: string }[])
     : [];
 
-  const dates = Array.from(new Set(dateRows.map((r) => r.trade_date))).sort();
+  const dateSet = new Set(dateRows.map((r) => r.trade_date));
+  const dates = Array.from(dateSet).sort();
   const relativeStrikes = sortRelativeStrikes(
     Array.from(new Set(strikeRows.map((r) => r.relative_strike)))
   );
