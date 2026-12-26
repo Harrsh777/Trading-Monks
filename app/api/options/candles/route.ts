@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getOptionCandles } from '@/lib/options/db';
+import {
+  getSupabaseOptionCandles,
+  isSupabaseOptionsConfigured,
+} from '@/lib/options/supabase-db';
 import type { OptionType, Timeframe } from '@/lib/options/types';
 
 export async function GET(request: Request) {
@@ -8,9 +12,58 @@ export async function GET(request: Request) {
     const underlying = (searchParams.get('underlying') || 'NIFTY').toUpperCase();
     const expiryDate = searchParams.get('expiry');
     const strikeParam = searchParams.get('strike');
+    const relativeStrikeParam = searchParams.get('relativeStrike');
     const typeParam = (searchParams.get('type') || 'CE').toUpperCase();
     const timeframe = (searchParams.get('timeframe') || '5m') as Timeframe;
     const date = searchParams.get('date') || null;
+    const fromDate = searchParams.get('from') || null;
+    const toDate = searchParams.get('to') || null;
+    const warmupBars = Number(searchParams.get('warmupBars') || 0);
+    const expiryFlag = (searchParams.get('expiryFlag') || 'WEEK').toUpperCase() === 'MONTH' ? 'MONTH' : 'WEEK';
+    const expiryCode = Number(searchParams.get('expiryCode') || 1);
+
+    const optionType: OptionType = typeParam === 'PE' ? 'PE' : 'CE';
+
+    if (isSupabaseOptionsConfigured()) {
+      const normalizedDate = !date || date === 'ALL' ? null : date;
+      const numericStrike =
+        strikeParam && Number.isFinite(Number(strikeParam)) ? Number(strikeParam) : undefined;
+      const relativeStrike = relativeStrikeParam
+        ? relativeStrikeParam.toUpperCase()
+        : numericStrike === undefined
+          ? 'ATM'
+          : undefined;
+
+      const candles = await getSupabaseOptionCandles({
+        underlying,
+        relativeStrike,
+        strikePrice: numericStrike,
+        optionType,
+        timeframe,
+        expiryFlag,
+        expiryCode,
+        date: normalizedDate,
+        fromDate,
+        toDate,
+        warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
+      });
+
+      return NextResponse.json({
+        success: true,
+        dataSource: 'supabase',
+        underlying,
+        expiryDate,
+        relativeStrike: relativeStrike || null,
+        strikePrice: numericStrike ?? candles[candles.length - 1]?.strikePrice ?? null,
+        optionType,
+        timeframe,
+        date: normalizedDate,
+        fromDate,
+        toDate,
+        count: candles.length,
+        candles,
+      });
+    }
 
     if (!expiryDate || !strikeParam) {
       return NextResponse.json(
@@ -27,8 +80,6 @@ export async function GET(request: Request) {
       );
     }
 
-    const optionType: OptionType = typeParam === 'PE' ? 'PE' : 'CE';
-
     const candles = getOptionCandles({
       underlying,
       expiryDate,
@@ -40,6 +91,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
+      dataSource: 'sqlite',
       underlying,
       expiryDate,
       strikePrice,

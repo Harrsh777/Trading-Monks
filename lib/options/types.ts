@@ -160,6 +160,7 @@ export type IndicatorConfig =
 export interface OptionsMetaResponse {
   success: boolean;
   providerMode: 'mock' | 'external-api';
+  dataSource?: 'supabase' | 'sqlite';
   externalApiConfigured: boolean;
   totalCandles: number;
   underlyings: string[];
@@ -169,16 +170,24 @@ export interface OptionsMetaResponse {
   timeframes: Timeframe[];
   selectedTimeframe: Timeframe;
   strikes: number[];
+  relativeStrikes?: string[];
   dates: string[]; // YYYY-MM-DD in IST
+  expiryDates?: string[];
   error?: string;
 }
 
 export interface OptionsCombinedResponse {
   success: boolean;
+  dataSource?: 'supabase' | 'sqlite';
   underlying: string;
   expiryDate: string;
   ceStrike: number;
   peStrike: number;
+  ceRelativeStrike?: string | null;
+  peRelativeStrike?: string | null;
+  spotLatest?: number | null;
+  ceIvLatest?: number | null;
+  peIvLatest?: number | null;
   timeframe: Timeframe;
   date: string | null;
   combined: CombinedOHLCBar[];

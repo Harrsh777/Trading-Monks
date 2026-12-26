@@ -145,6 +145,9 @@ export default function OptionsWorkbench() {
   const [selectedDate, setSelectedDate] = useState('ALL');
   const [ceStrike, setCeStrike] = useState<number | null>(null);
   const [peStrike, setPeStrike] = useState<number | null>(null);
+  const [ceRelStrike, setCeRelStrike] = useState<string>('ATM');
+  const [peRelStrike, setPeRelStrike] = useState<string>('ATM');
+  const isSupabaseMode = meta?.dataSource === 'supabase';
 
   const [combinedCandles, setCombinedCandles] = useState<CombinedOHLCBar[]>([]);
   const [ceCandles, setCeCandles] = useState<OHLCBar[]>([]);
@@ -214,29 +217,42 @@ export default function OptionsWorkbench() {
         if (data.selectedExpiry) setExpiry(data.selectedExpiry);
         setTimeframe(data.selectedTimeframe);
 
-        if (data.strikes.length > 0) {
-          setCeStrike((prev) =>
-            prev && data.strikes.includes(prev)
+        if (data.dataSource === 'supabase') {
+          const rels = data.relativeStrikes && data.relativeStrikes.length > 0 ? data.relativeStrikes : ['ATM'];
+          setCeRelStrike((prev) => (rels.includes(prev) ? prev : rels.includes('ATM') ? 'ATM' : rels[0]));
+          setPeRelStrike((prev) => (rels.includes(prev) ? prev : rels.includes('ATM') ? 'ATM' : rels[0]));
+          setSelectedDate((prev) =>
+            prev !== 'ALL' && data.dates.includes(prev)
               ? prev
-              : data.strikes.includes(26000)
-                ? 26000
-                : data.strikes[Math.min(data.strikes.length - 1, Math.floor(data.strikes.length * 0.78))]
-          );
-          setPeStrike((prev) =>
-            prev && data.strikes.includes(prev)
-              ? prev
-              : data.strikes.includes(24500)
-                ? 24500
-                : data.strikes[Math.max(0, Math.floor(data.strikes.length * 0.22))]
+              : data.expiryDates && data.expiryDates.length > 0
+                ? data.expiryDates[data.expiryDates.length - 1]
+                : data.dates[data.dates.length - 1] || 'ALL'
           );
         } else {
-          setCeStrike(null);
-          setPeStrike(null);
-        }
+          if (data.strikes.length > 0) {
+            setCeStrike((prev) =>
+              prev && data.strikes.includes(prev)
+                ? prev
+                : data.strikes.includes(26000)
+                  ? 26000
+                  : data.strikes[Math.min(data.strikes.length - 1, Math.floor(data.strikes.length * 0.78))]
+            );
+            setPeStrike((prev) =>
+              prev && data.strikes.includes(prev)
+                ? prev
+                : data.strikes.includes(24500)
+                  ? 24500
+                  : data.strikes[Math.max(0, Math.floor(data.strikes.length * 0.22))]
+            );
+          } else {
+            setCeStrike(null);
+            setPeStrike(null);
+          }
 
-        setSelectedDate((prev) =>
-          prev === 'ALL' || data.dates.includes(prev) ? prev : 'ALL'
-        );
+          setSelectedDate((prev) =>
+            prev === 'ALL' || data.dates.includes(prev) ? prev : 'ALL'
+          );
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Network error loading metadata');
       } finally {
@@ -251,6 +267,45 @@ export default function OptionsWorkbench() {
   }, [fetchMeta]);
 
   const fetchCombined = useCallback(async () => {
+    if (isSupabaseMode) {
+      if (!ceRelStrike || !peRelStrike) {
+        setCombinedCandles([]);
+        setCeCandles([]);
+        setPeCandles([]);
+        setSyncReport(null);
+        return;
+      }
+      setLoadingCandles(true);
+      setError('');
+      try {
+        const qs = new URLSearchParams({
+          underlying,
+          ceRelativeStrike: ceRelStrike,
+          peRelativeStrike: peRelStrike,
+          timeframe,
+          date: selectedDate,
+          warmupBars: '100',
+        });
+        const res = await fetch(`/api/options/combined?${qs.toString()}`);
+        const data = await res.json();
+        if (!data.success) {
+          setError(data.error || 'Failed to load combined candles');
+          return;
+        }
+        setCombinedCandles(data.combined || []);
+        setCeCandles(data.ceCandles || []);
+        setPeCandles(data.peCandles || []);
+        setSyncReport(data.syncReport || null);
+        if (typeof data.ceStrike === 'number' && data.ceStrike > 0) setCeStrike(data.ceStrike);
+        if (typeof data.peStrike === 'number' && data.peStrike > 0) setPeStrike(data.peStrike);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch candles');
+      } finally {
+        setLoadingCandles(false);
+      }
+      return;
+    }
+
     if (!expiry || ceStrike === null || peStrike === null) {
       setCombinedCandles([]);
       setCeCandles([]);
@@ -285,7 +340,7 @@ export default function OptionsWorkbench() {
     } finally {
       setLoadingCandles(false);
     }
-  }, [underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
+  }, [isSupabaseMode, ceRelStrike, peRelStrike, underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
 
   useEffect(() => {
     fetchCombined();
@@ -315,6 +370,23 @@ export default function OptionsWorkbench() {
 
   // Strike stepping helpers
   const stepStrike = (leg: 'ce' | 'pe', dir: -1 | 1) => {
+    if (isSupabaseMode) {
+      const rels = meta?.relativeStrikes || ['ATM'];
+      const shiftRel = (current: string, d: number) => {
+        const idx = rels.indexOf(current);
+        if (idx === -1) return rels[0];
+        return rels[Math.max(0, Math.min(rels.length - 1, idx + d))];
+      };
+      if (leg === 'ce') {
+        setCeRelStrike((prev) => shiftRel(prev, dir));
+        if (linkStrikes) setPeRelStrike((prev) => shiftRel(prev, dir));
+      } else {
+        setPeRelStrike((prev) => shiftRel(prev, dir));
+        if (linkStrikes) setCeRelStrike((prev) => shiftRel(prev, dir));
+      }
+      return;
+    }
+
     const strikes = meta?.strikes || [];
     if (strikes.length === 0) return;
 
@@ -335,6 +407,11 @@ export default function OptionsWorkbench() {
   };
 
   const setAtmStrikes = () => {
+    if (isSupabaseMode) {
+      setCeRelStrike('ATM');
+      setPeRelStrike('ATM');
+      return;
+    }
     const strikes = meta?.strikes || [];
     if (strikes.length === 0) return;
     const mid = strikes.includes(25200)
@@ -617,15 +694,24 @@ export default function OptionsWorkbench() {
                   <select
                     id="ol-ce"
                     className="ol-select"
-                    style={{ width: 88, textAlign: 'center', fontWeight: 500 }}
-                    value={ceStrike ?? ''}
-                    onChange={(e) => setCeStrike(Number(e.target.value))}
+                    style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
+                    value={isSupabaseMode ? ceRelStrike : (ceStrike ?? '')}
+                    onChange={(e) => {
+                      if (isSupabaseMode) setCeRelStrike(e.target.value);
+                      else setCeStrike(Number(e.target.value));
+                    }}
                   >
-                    {(meta?.strikes || []).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
+                    {isSupabaseMode
+                      ? (meta?.relativeStrikes || ['ATM']).map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))
+                      : (meta?.strikes || []).map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
                   </select>
                   <button
                     type="button"
@@ -654,15 +740,24 @@ export default function OptionsWorkbench() {
                   <select
                     id="ol-pe"
                     className="ol-select"
-                    style={{ width: 88, textAlign: 'center', fontWeight: 500 }}
-                    value={peStrike ?? ''}
-                    onChange={(e) => setPeStrike(Number(e.target.value))}
+                    style={{ width: 96, textAlign: 'center', fontWeight: 500 }}
+                    value={isSupabaseMode ? peRelStrike : (peStrike ?? '')}
+                    onChange={(e) => {
+                      if (isSupabaseMode) setPeRelStrike(e.target.value);
+                      else setPeStrike(Number(e.target.value));
+                    }}
                   >
-                    {(meta?.strikes || []).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
+                    {isSupabaseMode
+                      ? (meta?.relativeStrikes || ['ATM']).map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))
+                      : (meta?.strikes || []).map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
                   </select>
                   <button
                     type="button"
