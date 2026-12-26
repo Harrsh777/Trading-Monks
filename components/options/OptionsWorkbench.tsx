@@ -153,6 +153,7 @@ export default function OptionsWorkbench() {
   const [availableStrikesForDate, setAvailableStrikesForDate] = useState<number[]>([]);
   const [chartStyle, setChartStyle] = useState<'candles' | 'line'>('candles');
   const [sharedHoverTime, setSharedHoverTime] = useState<number | null>(null);
+  const fetchSeqRef = React.useRef(0);
   const isSupabaseMode = meta?.dataSource === 'supabase';
 
   const [combinedCandles, setCombinedCandles] = useState<CombinedOHLCBar[]>([]);
@@ -301,11 +302,13 @@ export default function OptionsWorkbench() {
         qs.set('peRelativeStrike', peRelStrike);
       }
 
+      const seq = ++fetchSeqRef.current;
       setLoadingCandles(true);
       setError('');
       try {
         const res = await fetch(`/api/options/combined?${qs.toString()}`);
         const data = await res.json();
+        if (seq !== fetchSeqRef.current) return;
         if (!data.success) {
           setError(data.error || 'Failed to load combined candles');
           return;
@@ -324,9 +327,10 @@ export default function OptionsWorkbench() {
           if (strikeMode === 'relative') setPeExactInput(String(data.peStrike));
         }
       } catch (err) {
+        if (seq !== fetchSeqRef.current) return;
         setError(err instanceof Error ? err.message : 'Failed to fetch candles');
       } finally {
-        setLoadingCandles(false);
+        if (seq === fetchSeqRef.current) setLoadingCandles(false);
       }
       return;
     }

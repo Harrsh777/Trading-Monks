@@ -710,16 +710,17 @@ export default function OptionsChartSuite({
       if (!container || !activeChart) return;
       const w = Math.floor(container.clientWidth);
       if (w > 100) {
-        activeChart.applyOptions({ width: w });
+        activeChart.applyOptions({ width: w, height });
         for (const ch of Object.values(oscChartsRef.current)) {
           ch.applyOptions({ width: w });
         }
       }
+      activeChart.priceScale('right').applyOptions({ autoScale: true });
       activeChart.timeScale().fitContent();
     });
 
     return () => cancelAnimationFrame(rafId);
-  }, [candles, computedOverlays, chartStyle]);
+  }, [candles, computedOverlays, chartStyle, height]);
 
   useEffect(() => {
     const activeIds = new Set(computedOscillators.map((o) => o.config.id));
@@ -1099,15 +1100,19 @@ export default function OptionsChartSuite({
           </div>
         )}
 
+      <div style={{ position: 'relative', width: '100%', height }}>
         {candles.length === 0 && (
           <div
             style={{
-              height,
+              position: 'absolute',
+              inset: 0,
+              zIndex: 2,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#8691a0',
               fontSize: 13,
+              background: '#14181e',
             }}
           >
             No candles available for this selection.
@@ -1118,9 +1123,10 @@ export default function OptionsChartSuite({
           style={{
             width: '100%',
             height,
-            display: candles.length === 0 ? 'none' : 'block',
+            visibility: candles.length === 0 ? 'hidden' : 'visible',
           }}
         />
+      </div>
       </div>
 
       {/* Synchronized Oscillator Sub-Panels (RSI & CCI) */}
