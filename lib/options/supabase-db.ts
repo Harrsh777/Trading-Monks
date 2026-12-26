@@ -239,3 +239,24 @@ export async function getSupabaseOptionCandles(params: {
     isExpiryDay: Boolean(r.is_expiry_day),
   }));
 }
+
+/**
+ * Returns sorted numeric strike prices that actually exist in tm_options_ohlc
+ * for a given date/timeframe (helps guide Exact strike selection).
+ */
+export async function getSupabaseAvailableStrikesForDate(
+  underlying: string,
+  date: string,
+  timeframe: Timeframe = '5m'
+): Promise<number[]> {
+  const { data } = await supabaseRequest(
+    `tm_options_ohlc?select=strike_price&underlying=eq.${encodeURIComponent(underlying.toUpperCase())}&timeframe=eq.${encodeURIComponent(timeframe)}&trade_date=eq.${encodeURIComponent(date)}&limit=1000`
+  );
+  const rows = Array.isArray(data) ? (data as { strike_price: number }[]) : [];
+  const set = new Set<number>();
+  for (const r of rows) {
+    const n = Number(r.strike_price);
+    if (Number.isFinite(n)) set.add(n);
+  }
+  return Array.from(set).sort((a, b) => a - b);
+}

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { validateFormula } from '@/lib/options/custom-formula';
 import type {
   IndicatorConfig,
   IndicatorTarget,
@@ -39,9 +40,20 @@ const INDICATOR_META: Record<IndicatorType, { name: string; desc: string; pane: 
   EMA: { name: 'EMA', desc: 'Exponential moving average on price', pane: 'main' },
   SUPERTREND: { name: 'Supertrend', desc: 'ATR trailing trend line on price', pane: 'main' },
   BB: { name: 'Bollinger Bands', desc: 'SMA with std dev bands on price', pane: 'main' },
+  VWAP: { name: 'VWAP', desc: 'Session-anchored volume weighted price', pane: 'main' },
   RSI: { name: 'RSI', desc: 'Relative strength index in own pane', pane: 'osc' },
   CCI: { name: 'CCI', desc: 'Commodity channel index in own pane', pane: 'osc' },
+  MACD: { name: 'MACD', desc: 'Trend momentum + signal + histogram', pane: 'osc' },
+  ADX: { name: 'ADX / DMI', desc: 'Trend strength with +DI / -DI lines', pane: 'osc' },
+  CUSTOM: { name: 'Custom Formula', desc: 'Build any formula (e.g. Dark 50 Band)', pane: 'main' },
 };
+
+const CUSTOM_PRESETS = [
+  { name: 'Dark 50 Mid', formula: 'ema(hlc3, 50)', placement: 'overlay' as const },
+  { name: 'Spread (CE-PE)', formula: 'abs(ce_close - pe_close)', placement: 'panel' as const },
+  { name: 'EMA20 Dist %', formula: '(close - ema(close, 20)) / ema(close, 20) * 100', placement: 'panel' as const },
+  { name: 'ATR(14) x 2', formula: 'atr(14) * 2', placement: 'panel' as const },
+];
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -133,6 +145,68 @@ export function createDefaultIndicator(type: IndicatorType, existingCount: numbe
           lineWidth: 2,
         },
       };
+    case 'VWAP':
+      return {
+        id: uid('vwap'),
+        type: 'VWAP',
+        visible: true,
+        targets: ['comb'],
+        params: {
+          source: 'hlc3',
+          color: '#f1dca8',
+          lineWidth: 2,
+        },
+      };
+    case 'MACD':
+      return {
+        id: uid('macd'),
+        type: 'MACD',
+        visible: true,
+        targets: ['comb'],
+        params: {
+          fastPeriod: 12,
+          slowPeriod: 26,
+          signalPeriod: 9,
+          source: 'close',
+          macdColor: '#6cc4cd',
+          signalColor: '#e6956e',
+          histUpColor: 'rgba(82, 182, 156, 0.55)',
+          histDownColor: 'rgba(220, 116, 114, 0.55)',
+          lineWidth: 2,
+        },
+      };
+    case 'ADX':
+      return {
+        id: uid('adx'),
+        type: 'ADX',
+        visible: true,
+        targets: ['comb'],
+        params: {
+          period: 14,
+          adxColor: '#e3c37a',
+          plusDiColor: '#52b69c',
+          minusDiColor: '#dc7472',
+          threshold: 25,
+          lineWidth: 2,
+        },
+      };
+    case 'CUSTOM':
+      return {
+        id: uid('custom'),
+        type: 'CUSTOM',
+        visible: true,
+        targets: ['comb'],
+        params: {
+          name: 'Dark 50 Mid',
+          formula: 'ema(hlc3, 50)',
+          placement: 'overlay',
+          color: '#c99ade',
+          lineWidth: 2,
+          upperLevel: null,
+          lowerLevel: null,
+          levelColor: '#d9a857',
+        },
+      };
   }
 }
 
@@ -148,6 +222,14 @@ function getIndLabel(ind: IndicatorConfig): string {
       return `RSI ${ind.params.period}`;
     case 'CCI':
       return `CCI ${ind.params.period}`;
+    case 'VWAP':
+      return `VWAP (${ind.params.source})`;
+    case 'MACD':
+      return `MACD ${ind.params.fastPeriod},${ind.params.slowPeriod},${ind.params.signalPeriod}`;
+    case 'ADX':
+      return `ADX ${ind.params.period}`;
+    case 'CUSTOM':
+      return ind.params.name || 'Custom Formula';
   }
 }
 
@@ -160,8 +242,10 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
   const [editingId, setEditingId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const mainInds = indicators.filter((i) => INDICATOR_META[i.type].pane === 'main');
-  const oscInds = indicators.filter((i) => INDICATOR_META[i.type].pane === 'osc');
+  const isMainPane = (i: IndicatorConfig) =>
+    i.type === 'CUSTOM' ? i.params.placement === 'overlay' : INDICATOR_META[i.type].pane === 'main';
+  const mainInds = indicators.filter(isMainPane);
+  const oscInds = indicators.filter((i) => !isMainPane(i));
 
   const addIndicator = (type: IndicatorType) => {
     const count = indicators.filter((i) => i.type === type).length;
@@ -205,11 +289,15 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
     const swatchBg =
       ind.type === 'SUPERTREND'
         ? `linear-gradient(135deg, ${ind.params.upColor} 50%, ${ind.params.downColor} 50%)`
-        : ind.type === 'EMA'
+        : ind.type === 'EMA' || ind.type === 'VWAP' || ind.type === 'CUSTOM'
           ? ind.params.color
           : ind.type === 'BB'
             ? ind.params.middleColor
-            : ind.params.color;
+            : ind.type === 'MACD'
+              ? ind.params.macdColor
+              : ind.type === 'ADX'
+                ? ind.params.adxColor
+                : ind.params.color;
 
     const currentTargets = ind.targets && ind.targets.length > 0 ? ind.targets : ['comb'];
 
@@ -366,20 +454,22 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
                 </>
               )}
 
-              <label className="ol-field">
-                <span>Source</span>
-                <select
-                  className="ol-select"
-                  value={ind.params.source}
-                  onChange={(e) => updateParams(ind.id, { source: e.target.value })}
-                >
-                  {PRICE_SOURCES.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {'source' in ind.params && (
+                <label className="ol-field">
+                  <span>Source</span>
+                  <select
+                    className="ol-select"
+                    value={ind.params.source}
+                    onChange={(e) => updateParams(ind.id, { source: e.target.value })}
+                  >
+                    {PRICE_SOURCES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <label className="ol-field">
                 <span>Line width</span>
@@ -396,6 +486,140 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
             </div>
 
             {/* Color Swatches */}
+            {ind.type === 'MACD' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+                <NumField
+                  label="Fast"
+                  value={ind.params.fastPeriod}
+                  min={2}
+                  max={100}
+                  step={1}
+                  onChange={(v) => updateParams(ind.id, { fastPeriod: v })}
+                />
+                <NumField
+                  label="Slow"
+                  value={ind.params.slowPeriod}
+                  min={3}
+                  max={200}
+                  step={1}
+                  onChange={(v) => updateParams(ind.id, { slowPeriod: v })}
+                />
+                <NumField
+                  label="Signal"
+                  value={ind.params.signalPeriod}
+                  min={2}
+                  max={100}
+                  step={1}
+                  onChange={(v) => updateParams(ind.id, { signalPeriod: v })}
+                />
+              </div>
+            )}
+
+            {ind.type === 'ADX' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <NumField
+                  label="ADX Period"
+                  value={ind.params.period}
+                  min={2}
+                  max={100}
+                  step={1}
+                  onChange={(v) => updateParams(ind.id, { period: v })}
+                />
+                <NumField
+                  label="Threshold"
+                  value={ind.params.threshold}
+                  min={5}
+                  max={80}
+                  step={1}
+                  onChange={(v) => updateParams(ind.id, { threshold: v })}
+                />
+              </div>
+            )}
+
+            {ind.type === 'CUSTOM' && (() => {
+              const check = validateFormula(ind.params.formula);
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label className="ol-field">
+                    <span>Name</span>
+                    <input
+                      type="text"
+                      className="ol-select"
+                      value={ind.params.name}
+                      onChange={(e) => updateParams(ind.id, { name: e.target.value })}
+                      placeholder="My Indicator"
+                    />
+                  </label>
+                  <label className="ol-field">
+                    <span>Formula (safe math)</span>
+                    <input
+                      type="text"
+                      className="ol-select"
+                      style={{ fontFamily: 'monospace', fontSize: 11 }}
+                      value={ind.params.formula}
+                      onChange={(e) => updateParams(ind.id, { formula: e.target.value })}
+                      placeholder="ema(hlc3, 50)"
+                    />
+                  </label>
+                  {!check.valid && (
+                    <div style={{ fontSize: 11, color: '#eb9a98', background: 'rgba(220,116,114,0.12)', padding: '5px 8px', borderRadius: 4 }}>
+                      {check.error}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {CUSTOM_PRESETS.map((p) => (
+                      <button
+                        key={p.name}
+                        type="button"
+                        onClick={() => updateParams(ind.id, { name: p.name, formula: p.formula, placement: p.placement })}
+                        style={{
+                          fontSize: 10,
+                          padding: '3px 6px',
+                          borderRadius: 4,
+                          border: '1px solid #36404c',
+                          background: '#1a2029',
+                          color: '#cfd5de',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <label className="ol-field">
+                      <span>Placement</span>
+                      <select
+                        className="ol-select"
+                        value={ind.params.placement}
+                        onChange={(e) => updateParams(ind.id, { placement: e.target.value })}
+                      >
+                        <option value="overlay">Overlay on price</option>
+                        <option value="panel">Separate panel</option>
+                      </select>
+                    </label>
+                    <label className="ol-field">
+                      <span>Ref line (optional)</span>
+                      <input
+                        type="number"
+                        className="ol-select"
+                        value={ind.params.upperLevel ?? ''}
+                        onChange={(e) =>
+                          updateParams(ind.id, {
+                            upperLevel: e.target.value === '' ? null : Number(e.target.value),
+                          })
+                        }
+                        placeholder="e.g. 0"
+                      />
+                    </label>
+                  </div>
+                  <div style={{ fontSize: 10, color: '#8691a0', lineHeight: 1.4 }}>
+                    Vars: <code>open high low close volume hl2 hlc3 ohlc4 ce_close pe_close</code> · Fns: <code>sma ema rma stdev atr rsi cci highest lowest abs sqrt log max min</code>
+                  </div>
+                </div>
+              );
+            })()}
+
             {ind.type === 'SUPERTREND' ? (
               <>
                 <SwatchPicker
@@ -445,6 +669,18 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
                   </label>
                 </div>
               </>
+            ) : ind.type === 'MACD' ? (
+              <SwatchPicker
+                label="MACD line colour"
+                value={ind.params.macdColor}
+                onChange={(c) => updateParams(ind.id, { macdColor: c })}
+              />
+            ) : ind.type === 'ADX' ? (
+              <SwatchPicker
+                label="ADX line colour"
+                value={ind.params.adxColor}
+                onChange={(c) => updateParams(ind.id, { adxColor: c })}
+              />
             ) : (
               <SwatchPicker
                 label="Colour"

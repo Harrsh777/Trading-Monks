@@ -150,6 +150,7 @@ export default function OptionsWorkbench() {
   const [strikeMode, setStrikeMode] = useState<'relative' | 'exact'>('relative');
   const [ceExactInput, setCeExactInput] = useState<string>('');
   const [peExactInput, setPeExactInput] = useState<string>('');
+  const [availableStrikesForDate, setAvailableStrikesForDate] = useState<number[]>([]);
   const [chartStyle, setChartStyle] = useState<'candles' | 'line'>('candles');
   const isSupabaseMode = meta?.dataSource === 'supabase';
 
@@ -312,6 +313,7 @@ export default function OptionsWorkbench() {
         setCeCandles(data.ceCandles || []);
         setPeCandles(data.peCandles || []);
         setSyncReport(data.syncReport || null);
+        setAvailableStrikesForDate(Array.isArray(data.availableStrikes) ? data.availableStrikes : []);
         if (typeof data.ceStrike === 'number' && data.ceStrike > 0) {
           setCeStrike(data.ceStrike);
           if (strikeMode === 'relative') setCeExactInput(String(data.ceStrike));
@@ -450,8 +452,10 @@ export default function OptionsWorkbench() {
 
   const setAtmStrikes = () => {
     if (isSupabaseMode) {
+      setStrikeMode('relative');
       setCeRelStrike('ATM');
       setPeRelStrike('ATM');
+      setAvailableStrikesForDate([]);
       return;
     }
     const strikes = meta?.strikes || [];
@@ -897,6 +901,42 @@ export default function OptionsWorkbench() {
                 {error}
               </div>
             )}
+
+            {isSupabaseMode &&
+              strikeMode === 'exact' &&
+              !loadingMeta &&
+              !loadingCandles &&
+              combinedCandles.length === 0 && (
+                <div
+                  style={{
+                    padding: '9px 16px',
+                    background: 'rgba(217, 168, 87, 0.1)',
+                    borderBottom: '1px solid rgba(217, 168, 87, 0.35)',
+                    color: '#f1dca8',
+                    fontSize: 12,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
+                >
+                  <span>
+                    <strong>{ceExactInput || '—'} CE / {peExactInput || '—'} PE</strong>{' '}
+                    not in synced range for <strong>{selectedDate}</strong>
+                    {availableStrikesForDate.length > 0
+                      ? ` — available strikes: ${availableStrikesForDate[0]} to ${availableStrikesForDate[availableStrikesForDate.length - 1]} (step 50)`
+                      : '.'}
+                  </span>
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    style={{ height: 24, fontSize: 11, padding: '0 8px' }}
+                    onClick={setAtmStrikes}
+                  >
+                    Reset to ATM
+                  </button>
+                </div>
+              )}
 
             {/* Main Studio Workspace */}
             <div className={`ol-work ${showSide ? '' : 'noside'}`}>

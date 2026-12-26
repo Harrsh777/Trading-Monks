@@ -19,16 +19,23 @@ import {
 } from 'lightweight-charts';
 import { Maximize2, Minus, Plus } from 'lucide-react';
 import {
+  calculateADX,
   calculateBollingerBands,
   calculateCCI,
   calculateEMA,
+  calculateMACD,
   calculateRSI,
   calculateSupertrend,
+  calculateVWAP,
 } from '@/lib/options/indicators';
+import { calculateCustomFormula } from '@/lib/options/custom-formula';
 import type {
+  ADXIndicatorConfig,
   CCIIndicatorConfig,
   CombinedOHLCBar,
+  CustomFormulaIndicatorConfig,
   IndicatorConfig,
+  MACDIndicatorConfig,
   OHLCBar,
   RSIIndicatorConfig,
 } from '@/lib/options/types';
@@ -177,14 +184,34 @@ export default function OptionsChartSuite({
   );
 
   const overlayIndicators = useMemo(
-    () => visibleIndicators.filter((i) => i.type === 'EMA' || i.type === 'SUPERTREND' || i.type === 'BB'),
+    () =>
+      visibleIndicators.filter(
+        (i) =>
+          i.type === 'EMA' ||
+          i.type === 'SUPERTREND' ||
+          i.type === 'BB' ||
+          i.type === 'VWAP' ||
+          (i.type === 'CUSTOM' && i.params.placement === 'overlay')
+      ),
     [visibleIndicators]
   );
 
   const oscillatorIndicators = useMemo(
     () =>
       visibleIndicators.filter(
-        (i): i is RSIIndicatorConfig | CCIIndicatorConfig => i.type === 'RSI' || i.type === 'CCI'
+        (
+          i
+        ): i is
+          | RSIIndicatorConfig
+          | CCIIndicatorConfig
+          | MACDIndicatorConfig
+          | ADXIndicatorConfig
+          | CustomFormulaIndicatorConfig =>
+          i.type === 'RSI' ||
+          i.type === 'CCI' ||
+          i.type === 'MACD' ||
+          i.type === 'ADX' ||
+          (i.type === 'CUSTOM' && i.params.placement === 'panel')
       ),
     [visibleIndicators]
   );
@@ -202,6 +229,7 @@ export default function OptionsChartSuite({
       ema?: ReturnType<typeof calculateEMA>;
       bb?: ReturnType<typeof calculateBollingerBands>;
       st?: ReturnType<typeof calculateSupertrend>;
+      line?: ReturnType<typeof calculateEMA>;
     }[] = [];
 
     if (candles.length === 0) return entries;
@@ -267,6 +295,38 @@ export default function OptionsChartSuite({
             valueByTime,
           },
         });
+      } else if (ind.type === 'VWAP') {
+        const data = calculateVWAP(candles, ind.params.source);
+        const valueByTime = new Map<number, string>();
+        for (const p of data) valueByTime.set(p.time, p.value.toFixed(2));
+        entries.push({
+          config: ind,
+          line: data,
+          legend: {
+            id: ind.id,
+            label: ind.label || 'VWAP',
+            color: ind.params.color,
+            valueByTime,
+          },
+        });
+      } else if (ind.type === 'CUSTOM' && ind.params.placement === 'overlay') {
+        const { points, error } = calculateCustomFormula(candles, ind.params.formula);
+        const valueByTime = new Map<number, string>();
+        if (error) {
+          for (const c of candles) valueByTime.set(c.timestamp, 'ERR');
+        } else {
+          for (const p of points) valueByTime.set(p.time, p.value.toFixed(2));
+        }
+        entries.push({
+          config: ind,
+          line: points,
+          legend: {
+            id: ind.id,
+            label: ind.params.name || 'Custom',
+            color: ind.params.color,
+            valueByTime,
+          },
+        });
       }
     }
 
@@ -285,7 +345,7 @@ export default function OptionsChartSuite({
           valueByTime,
           label: ind.label || `RSI ${ind.params.period}`,
         };
-      } else {
+      } else if (ind.type === 'CCI') {
         const data = calculateCCI(
           candles,
           ind.params.period,
@@ -299,6 +359,48 @@ export default function OptionsChartSuite({
           data,
           valueByTime,
           label: ind.label || `CCI ${ind.params.period}`,
+        };
+      } else if (ind.type === 'MACD') {
+        const res = calculateMACD(
+          candles,
+          ind.params.fastPeriod,
+          ind.params.slowPeriod,
+          ind.params.signalPeriod,
+          ind.params.source
+        );
+        const valueByTime = new Map<number, string>();
+        for (const p of res.macd) valueByTime.set(p.time, p.value.toFixed(2));
+        return {
+          config: ind,
+          data: res.macd,
+          macd: res,
+          valueByTime,
+          label: `MACD ${ind.params.fastPeriod},${ind.params.slowPeriod},${ind.params.signalPeriod}`,
+        };
+      } else if (ind.type === 'ADX') {
+        const res = calculateADX(candles, ind.params.period);
+        const valueByTime = new Map<number, string>();
+        for (const p of res.adx) valueByTime.set(p.time, p.value.toFixed(2));
+        return {
+          config: ind,
+          data: res.adx,
+          adx: res,
+          valueByTime,
+          label: `ADX ${ind.params.period}`,
+        };
+      } else {
+        const { points, error } = calculateCustomFormula(candles, ind.params.formula);
+        const valueByTime = new Map<number, string>();
+        if (error) {
+          for (const c of candles) valueByTime.set(c.timestamp, 'ERR');
+        } else {
+          for (const p of points) valueByTime.set(p.time, p.value.toFixed(2));
+        }
+        return {
+          config: ind,
+          data: points,
+          valueByTime,
+          label: ind.params.name || 'Custom',
         };
       }
     });
@@ -551,6 +653,16 @@ export default function OptionsChartSuite({
         downSeries.setData(downData);
 
         added.push(upSeries, downSeries);
+      } else if ((ind.type === 'VWAP' || ind.type === 'CUSTOM') && entry.line) {
+        const lw = Math.min(4, Math.max(1, Math.round(ind.params.lineWidth))) as 1 | 2 | 3 | 4;
+        const s = chart.addSeries(LineSeries, {
+          color: ind.params.color,
+          lineWidth: lw,
+          priceLineVisible: false,
+          lastValueVisible: true,
+        });
+        s.setData(entry.line.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        added.push(s);
       }
     }
 
@@ -599,8 +711,87 @@ export default function OptionsChartSuite({
 
       const ind = osc.config;
       const lw = Math.min(4, Math.max(1, Math.round(ind.params.lineWidth))) as 1 | 2 | 3 | 4;
+
+      if (ind.type === 'MACD' && 'macd' in osc && osc.macd) {
+        const hist = oscChart.addSeries(HistogramSeries, {
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+        hist.setData(
+          osc.macd.histogram.map((p) => ({
+            time: p.time as UTCTimestamp,
+            value: p.value,
+            color: p.value >= 0 ? ind.params.histUpColor : ind.params.histDownColor,
+          }))
+        );
+        const macdLine = oscChart.addSeries(LineSeries, {
+          color: ind.params.macdColor,
+          lineWidth: lw,
+          priceLineVisible: false,
+          lastValueVisible: true,
+        });
+        macdLine.setData(osc.macd.macd.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        const sigLine = oscChart.addSeries(LineSeries, {
+          color: ind.params.signalColor,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+        sigLine.setData(osc.macd.signal.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        macdLine.createPriceLine({
+          price: 0,
+          color: 'rgba(134, 145, 160, 0.25)',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: false,
+        });
+        oscChart.timeScale().subscribeVisibleLogicalRangeChange((range) => syncLogicalRange(oscChart, range));
+        oscChart.subscribeCrosshairMove((param) => setHoveredTime(typeof param.time === 'number' ? param.time : null));
+        oscChart.timeScale().fitContent();
+        return;
+      }
+
+      if (ind.type === 'ADX' && 'adx' in osc && osc.adx) {
+        const adxLine = oscChart.addSeries(LineSeries, {
+          color: ind.params.adxColor,
+          lineWidth: lw,
+          priceLineVisible: false,
+          lastValueVisible: true,
+        });
+        adxLine.setData(osc.adx.adx.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        const plusLine = oscChart.addSeries(LineSeries, {
+          color: ind.params.plusDiColor,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+        plusLine.setData(osc.adx.plusDI.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        const minusLine = oscChart.addSeries(LineSeries, {
+          color: ind.params.minusDiColor,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+        minusLine.setData(osc.adx.minusDI.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        adxLine.createPriceLine({
+          price: ind.params.threshold,
+          color: 'rgba(214, 181, 116, 0.45)',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: '',
+        });
+        oscChart.timeScale().subscribeVisibleLogicalRangeChange((range) => syncLogicalRange(oscChart, range));
+        oscChart.subscribeCrosshairMove((param) => setHoveredTime(typeof param.time === 'number' ? param.time : null));
+        oscChart.timeScale().fitContent();
+        return;
+      }
+
       const lineSeries = oscChart.addSeries(LineSeries, {
-        color: ind.params.color,
+        color:
+          ind.type === 'RSI' || ind.type === 'CCI' || ind.type === 'CUSTOM'
+            ? ind.params.color
+            : '#d6b574',
         lineWidth: lw,
         priceLineVisible: false,
         lastValueVisible: true,
@@ -630,7 +821,7 @@ export default function OptionsChartSuite({
           axisLabelVisible: true,
           title: '',
         });
-      } else {
+      } else if (ind.type === 'CCI') {
         lineSeries.createPriceLine({
           price: ind.params.upperLevel,
           color: ind.params.levelColor,
@@ -654,6 +845,27 @@ export default function OptionsChartSuite({
           axisLabelVisible: true,
           title: '',
         });
+      } else if (ind.type === 'CUSTOM') {
+        if (ind.params.upperLevel != null && Number.isFinite(ind.params.upperLevel)) {
+          lineSeries.createPriceLine({
+            price: ind.params.upperLevel,
+            color: ind.params.levelColor,
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: '',
+          });
+        }
+        if (ind.params.lowerLevel != null && Number.isFinite(ind.params.lowerLevel)) {
+          lineSeries.createPriceLine({
+            price: ind.params.lowerLevel,
+            color: ind.params.levelColor,
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: true,
+            title: '',
+          });
+        }
       }
 
       if (osc.data.length > 0) {
@@ -899,11 +1111,28 @@ export default function OptionsChartSuite({
               }}
             >
               <span style={{ color: '#aeb7c2' }}>{osc.label}</span>
-              <span style={{ color: osc.config.params.color }}>{val}</span>
+              <span
+                style={{
+                  color:
+                    osc.config.type === 'MACD'
+                      ? osc.config.params.macdColor
+                      : osc.config.type === 'ADX'
+                        ? osc.config.params.adxColor
+                        : osc.config.params.color,
+                }}
+              >
+                {val}
+              </span>
               <span style={{ color: '#8691a0', fontSize: 11 }}>
                 {osc.config.type === 'RSI'
                   ? `(${osc.config.params.oversold} / ${osc.config.params.overbought})`
-                  : `(${osc.config.params.lowerLevel} / +${osc.config.params.upperLevel})`}
+                  : osc.config.type === 'CCI'
+                    ? `(${osc.config.params.lowerLevel} / +${osc.config.params.upperLevel})`
+                    : osc.config.type === 'ADX'
+                      ? `(min ${osc.config.params.threshold})`
+                      : osc.config.type === 'MACD'
+                        ? '(hist · sig)'
+                        : '(custom)'}
               </span>
             </div>
             <div

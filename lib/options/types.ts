@@ -60,7 +60,16 @@ export interface CombinedSeriesResult {
   syncReport: SyncReport;
 }
 
-export type IndicatorType = 'EMA' | 'SUPERTREND' | 'BB' | 'RSI' | 'CCI';
+export type IndicatorType =
+  | 'EMA'
+  | 'SUPERTREND'
+  | 'BB'
+  | 'RSI'
+  | 'CCI'
+  | 'VWAP'
+  | 'MACD'
+  | 'ADX'
+  | 'CUSTOM';
 
 export type IndicatorTarget = 'comb' | 'ce' | 'pe';
 
@@ -150,12 +159,82 @@ export interface CCIIndicatorConfig {
   };
 }
 
+export interface VWAPIndicatorConfig {
+  id: string;
+  type: 'VWAP';
+  visible: boolean;
+  label?: string;
+  targets?: IndicatorTarget[];
+  params: {
+    source: PriceSource;
+    color: string;
+    lineWidth: number;
+  };
+}
+
+export interface MACDIndicatorConfig {
+  id: string;
+  type: 'MACD';
+  visible: boolean;
+  label?: string;
+  targets?: IndicatorTarget[];
+  params: {
+    fastPeriod: number;
+    slowPeriod: number;
+    signalPeriod: number;
+    source: PriceSource;
+    macdColor: string;
+    signalColor: string;
+    histUpColor: string;
+    histDownColor: string;
+    lineWidth: number;
+  };
+}
+
+export interface ADXIndicatorConfig {
+  id: string;
+  type: 'ADX';
+  visible: boolean;
+  label?: string;
+  targets?: IndicatorTarget[];
+  params: {
+    period: number;
+    adxColor: string;
+    plusDiColor: string;
+    minusDiColor: string;
+    threshold: number;
+    lineWidth: number;
+  };
+}
+
+export interface CustomFormulaIndicatorConfig {
+  id: string;
+  type: 'CUSTOM';
+  visible: boolean;
+  label?: string;
+  targets?: IndicatorTarget[];
+  params: {
+    name: string;
+    formula: string;
+    placement: 'overlay' | 'panel';
+    color: string;
+    lineWidth: number;
+    upperLevel?: number | null;
+    lowerLevel?: number | null;
+    levelColor: string;
+  };
+}
+
 export type IndicatorConfig =
   | EMAIndicatorConfig
   | SupertrendIndicatorConfig
   | BollingerBandsIndicatorConfig
   | RSIIndicatorConfig
-  | CCIIndicatorConfig;
+  | CCIIndicatorConfig
+  | VWAPIndicatorConfig
+  | MACDIndicatorConfig
+  | ADXIndicatorConfig
+  | CustomFormulaIndicatorConfig;
 
 export interface OptionsMetaResponse {
   success: boolean;

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { combineOptionCandles } from '@/lib/options/combiner';
 import { getOptionCandles } from '@/lib/options/db';
 import {
+  getSupabaseAvailableStrikesForDate,
   getSupabaseOptionCandles,
   isSupabaseOptionsConfigured,
 } from '@/lib/options/supabase-db';
@@ -65,6 +66,19 @@ export async function GET(request: Request) {
       const lastCe = ceCandles[ceCandles.length - 1];
       const lastPe = peCandles[peCandles.length - 1];
 
+      let availableStrikes: number[] | undefined;
+      if (combined.length === 0 && normalizedDate) {
+        try {
+          availableStrikes = await getSupabaseAvailableStrikesForDate(
+            underlying,
+            normalizedDate,
+            timeframe
+          );
+        } catch {
+          // non-fatal helper
+        }
+      }
+
       return NextResponse.json({
         success: true,
         dataSource: 'supabase',
@@ -85,6 +99,7 @@ export async function GET(request: Request) {
         ceCandles,
         peCandles,
         syncReport,
+        availableStrikes,
       });
     }
 

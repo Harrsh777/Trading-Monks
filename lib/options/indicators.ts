@@ -321,3 +321,163 @@ export function calculateCCI(
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
+
+/**
+ * Session-anchored VWAP (TradingView `ta.vwap`), resetting each IST trading day (UTC+05:30).
+ * Edge case: bars with volume = 0 carry forward the prior VWAP rather than dividing by zero.
+ */
+export function calculateVWAP(
+  bars: OHLCBar[],
+  source: PriceSource = 'hlc3'
+): IndicatorPoint[] {
+  if (bars.length === 0) return [];
+  const out: IndicatorPoint[] = [];
+  let currentDay = '';
+  let cumPV = 0;
+  let cumVol = 0;
+  let lastVwap: number | null = null;
+
+  for (const bar of bars) {
+    const istDate = new Date((bar.timestamp + 19800) * 1000).toISOString().slice(0, 10);
+    if (istDate !== currentDay) {
+      currentDay = istDate;
+      cumPV = 0;
+      cumVol = 0;
+      lastVwap = null;
+    }
+
+    const src = extractSourceValue(bar, source);
+    const vol = Math.max(0, bar.volume ?? 0);
+    if (vol > 0) {
+      cumPV += src * vol;
+      cumVol += vol;
+      lastVwap = cumPV / cumVol;
+    } else if (lastVwap === null) {
+      lastVwap = src;
+    }
+
+    if (lastVwap !== null && Number.isFinite(lastVwap)) {
+      out.push({ time: bar.timestamp, value: round4(lastVwap) });
+    }
+  }
+  return out;
+}
+
+export interface MACDResult {
+  macd: IndicatorPoint[];
+  signal: IndicatorPoint[];
+  histogram: IndicatorPoint[];
+}
+
+/**
+ * Moving Average Convergence Divergence (TradingView `ta.macd`)
+ */
+export function calculateMACD(
+  bars: OHLCBar[],
+  fastPeriod: number = 12,
+  slowPeriod: number = 26,
+  signalPeriod: number = 9,
+  source: PriceSource = 'close'
+): MACDResult {
+  const fast = Math.max(1, Math.floor(fastPeriod));
+  const slow = Math.max(fast + 1, Math.floor(slowPeriod));
+  const sig = Math.max(1, Math.floor(signalPeriod));
+  if (bars.length < slow) return { macd: [], signal: [], histogram: [] };
+
+  const fastEma = calculateEMA(bars, fast, source);
+  const slowEma = calculateEMA(bars, slow, source);
+  const fastMap = new Map(fastEma.map((p) => [p.time, p.value]));
+
+  const macdLine: IndicatorPoint[] = [];
+  for (const sp of slowEma) {
+    const fv = fastMap.get(sp.time);
+    if (fv !== undefined) {
+      macdLine.push({ time: sp.time, value: round4(fv - sp.value) });
+    }
+  }
+
+  if (macdLine.length < sig) return { macd: macdLine, signal: [], histogram: [] };
+
+  const k = 2 / (sig + 1);
+  let sum = 0;
+  for (let i = 0; i < sig; i++) sum += macdLine[i].value;
+  let ema = sum / sig;
+
+  const signal: IndicatorPoint[] = [{ time: macdLine[sig - 1].time, value: round4(ema) }];
+  const histogram: IndicatorPoint[] = [
+    { time: macdLine[sig - 1].time, value: round4(macdLine[sig - 1].value - ema) },
+  ];
+
+  for (let i = sig; i < macdLine.length; i++) {
+    ema = macdLine[i].value * k + ema * (1 - k);
+    signal.push({ time: macdLine[i].time, value: round4(ema) });
+    histogram.push({ time: macdLine[i].time, value: round4(macdLine[i].value - ema) });
+  }
+
+  return { macd: macdLine, signal, histogram };
+}
+
+export interface ADXResult {
+  adx: IndicatorPoint[];
+  plusDI: IndicatorPoint[];
+  minusDI: IndicatorPoint[];
+}
+
+/**
+ * Average Directional Index (Wilder's RMA, TradingView `ta.dmi`)
+ */
+export function calculateADX(bars: OHLCBar[], period: number = 14): ADXResult {
+  const p = Math.max(2, Math.floor(period));
+  if (bars.length < p * 2) return { adx: [], plusDI: [], minusDI: [] };
+
+  const tr: number[] = [];
+  const plusDM: number[] = [];
+  const minusDM: number[] = [];
+
+  for (let i = 1; i < bars.length; i++) {
+    const h = bars[i].high;
+    const l = bars[i].low;
+    const ph = bars[i - 1].high;
+    const pl = bars[i - 1].low;
+    const pc = bars[i - 1].close;
+
+    tr.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+    const upMove = h - ph;
+    const downMove = pl - l;
+    plusDM.push(upMove > downMove && upMove > 0 ? upMove : 0);
+    minusDM.push(downMove > upMove && downMove > 0 ? downMove : 0);
+  }
+
+  const atr = calculateRMASeries(tr, p);
+  const sPlus = calculateRMASeries(plusDM, p);
+  const sMinus = calculateRMASeries(minusDM, p);
+
+  const plusDI: IndicatorPoint[] = [];
+  const minusDI: IndicatorPoint[] = [];
+  const dxValues: number[] = [];
+  const dxTimes: number[] = [];
+
+  for (let i = p - 1; i < tr.length; i++) {
+    const a = atr[i];
+    const sp = sPlus[i];
+    const sm = sMinus[i];
+    if (a === null || sp === null || sm === null || a === 0) continue;
+    const pdi = (100 * sp) / a;
+    const mdi = (100 * sm) / a;
+    const ts = bars[i + 1].timestamp;
+    plusDI.push({ time: ts, value: round4(pdi) });
+    minusDI.push({ time: ts, value: round4(mdi) });
+    const denom = pdi + mdi;
+    dxValues.push(denom === 0 ? 0 : (100 * Math.abs(pdi - mdi)) / denom);
+    dxTimes.push(ts);
+  }
+
+  const adxSmooth = calculateRMASeries(dxValues, p);
+  const adx: IndicatorPoint[] = [];
+  for (let i = 0; i < adxSmooth.length; i++) {
+    const v = adxSmooth[i];
+    if (v !== null) adx.push({ time: dxTimes[i], value: round4(v) });
+  }
+
+  return { adx, plusDI, minusDI };
+}
