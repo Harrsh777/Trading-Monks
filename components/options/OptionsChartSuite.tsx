@@ -575,16 +575,24 @@ export default function OptionsChartSuite({
       return;
     }
 
+    // Guarantee strictly ascending unique timestamps for lightweight-charts
+    // (prevents blank canvas if any source returns duplicate/out-of-order bars).
+    const dedupMap = new Map<number, OHLCBar | CombinedOHLCBar>();
+    for (const c of candles) {
+      if (Number.isFinite(c.timestamp)) dedupMap.set(c.timestamp, c);
+    }
+    const cleanCandles = Array.from(dedupMap.values()).sort((a, b) => a.timestamp - b.timestamp);
+
     if (chartStyle === 'line') {
       candleSeries.setData(
-        candles.map((c) => ({
+        cleanCandles.map((c) => ({
           time: c.timestamp as UTCTimestamp,
           value: c.close,
         }))
       );
     } else {
       candleSeries.setData(
-        candles.map((c) => ({
+        cleanCandles.map((c) => ({
           time: c.timestamp as UTCTimestamp,
           open: c.open,
           high: c.high,
@@ -596,7 +604,7 @@ export default function OptionsChartSuite({
 
     if (volumeSeriesRef.current) {
       volumeSeriesRef.current.setData(
-        candles.map((c) => ({
+        cleanCandles.map((c) => ({
           time: c.timestamp as UTCTimestamp,
           value: c.volume ?? 0,
           color:
