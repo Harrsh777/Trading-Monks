@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import OptionsChartSuite from './OptionsChartSuite';
 import IndicatorPanel from './IndicatorPanel';
+import SessionCalendarPicker from './SessionCalendarPicker';
 import './optionslab.css';
 import type {
   CombinedOHLCBar,
@@ -676,21 +677,21 @@ export default function OptionsWorkbench() {
                 </select>
               </label>
 
-              <label className="ol-field" style={{ width: 146 }}>
+              <div className="ol-field" style={{ width: 158 }}>
                 <span>Session</span>
-                <select
-                  className="ol-select"
+                <SessionCalendarPicker
                   value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                >
-                  <option value="ALL">All sessions</option>
-                  {(meta?.dates || []).map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  dates={meta?.dates || []}
+                  expiryDates={meta?.expiryDates || meta?.expiries || []}
+                  onChange={(nextDate) => {
+                    setSelectedDate(nextDate);
+                    if (nextDate !== 'ALL' && meta?.expiries?.length) {
+                      const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                      if (nearest) setExpiry(nearest);
+                    }
+                  }}
+                />
+              </div>
 
               <label className="ol-field" style={{ width: 138 }}>
                 <span>Expiry</span>
@@ -1349,21 +1350,21 @@ export default function OptionsWorkbench() {
                 </select>
               </label>
 
-              <label className="ol-field" style={{ width: 140 }}>
+              <div className="ol-field" style={{ width: 158 }}>
                 <span>Session</span>
-                <select
-                  className="ol-select"
+                <SessionCalendarPicker
                   value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                >
-                  <option value="ALL">All sessions</option>
-                  {(meta?.dates || []).map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  dates={meta?.dates || []}
+                  expiryDates={meta?.expiryDates || meta?.expiries || []}
+                  onChange={(nextDate) => {
+                    setSelectedDate(nextDate);
+                    if (nextDate !== 'ALL' && meta?.expiries?.length) {
+                      const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                      if (nearest) setExpiry(nearest);
+                    }
+                  }}
+                />
+              </div>
 
               <div className="ol-field">
                 <span>Option type</span>
