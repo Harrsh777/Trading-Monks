@@ -68,7 +68,8 @@ export default function SessionCalendarPicker({
         // fallback below
       }
     }
-    return startOfMonth(new Date());
+    // Deterministic fallback for Next.js 16 prerender; synced to value/latestDate on mount.
+    return startOfMonth(new Date(2026, 11, 1));
   });
 
   // Sync displayed month when value changes externally

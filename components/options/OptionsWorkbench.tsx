@@ -909,6 +909,42 @@ export default function OptionsWorkbench() {
             )}
 
             {isSupabaseMode &&
+              selectedDate !== 'ALL' &&
+              (() => {
+                const expectedExpiry = meta?.expiries?.find((exp) => exp >= selectedDate);
+                if (!expectedExpiry || !expiry || expiry === expectedExpiry) return null;
+                return (
+                  <div
+                    style={{
+                      padding: '9px 16px',
+                      background: 'rgba(217, 168, 87, 0.1)',
+                      borderBottom: '1px solid rgba(217, 168, 87, 0.35)',
+                      color: '#f1dca8',
+                      fontSize: 12,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <span>
+                      Only the nearest weekly expiry (<strong>{expectedExpiry}</strong>) is synced
+                      for session <strong>{selectedDate}</strong> — chart shows{' '}
+                      <strong>{expectedExpiry}</strong> data, not <strong>{expiry}</strong>.
+                    </span>
+                    <button
+                      type="button"
+                      className="ol-btn"
+                      style={{ height: 24, fontSize: 11, padding: '0 8px' }}
+                      onClick={() => setExpiry(expectedExpiry)}
+                    >
+                      Use {expectedExpiry}
+                    </button>
+                  </div>
+                );
+              })()}
+
+            {isSupabaseMode &&
               strikeMode === 'exact' &&
               !loadingMeta &&
               !loadingCandles &&
