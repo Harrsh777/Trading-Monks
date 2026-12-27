@@ -163,7 +163,7 @@
 /* Main shell */
 .ol-main {
   display: grid;
-  grid-template-rows: 52px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
 }
