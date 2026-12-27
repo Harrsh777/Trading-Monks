@@ -472,8 +472,8 @@
 
 /* Studio layout */
 .ol-studio {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: hidden;
 }
@@ -491,7 +491,8 @@
 .ol-work {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 296px;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
