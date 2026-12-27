@@ -131,7 +131,9 @@ export async function getSupabaseOptionsSummary(underlying: string = 'NIFTY', ti
   const dateSet = new Set(dateRows.map((r) => r.trade_date));
   const dates = Array.from(dateSet).sort();
   const relativeStrikes = sortRelativeStrikes(
-    Array.from(new Set(strikeRows.map((r) => r.relative_strike)))
+    Array.from(new Set(strikeRows.map((r) => r.relative_strike))).filter(
+      (s) => !s.startsWith('FX_')
+    )
   );
 
   // Derive exact weekly expiry dates, rolling back to the preceding trading day
@@ -211,7 +213,22 @@ export async function getSupabaseOptionCandles(params: {
   if (relStrike) {
     baseFilters.push(`relative_strike=eq.${encodeURIComponent(relStrike)}`);
   } else if (typeof params.strikePrice === 'number' && Number.isFinite(params.strikePrice)) {
-    baseFilters.push(`strike_price=eq.${encodeURIComponent(String(params.strikePrice))}`);
+    // Prefer exact fixed Upstox expired contracts (FX_<strike>) if synced; fall back to Dhan rolling rows
+    const fxKey = `FX_${params.strikePrice}`;
+    const checkFilters = [
+      ...baseFilters,
+      `relative_strike=eq.${encodeURIComponent(fxKey)}`,
+      ...(params.date ? [`trade_date=eq.${encodeURIComponent(params.date)}`] : []),
+    ];
+    const checkRes = await supabaseRequest(
+      `tm_options_ohlc?select=id&${checkFilters.join('&')}&limit=1`
+    );
+    const hasFixed = Array.isArray(checkRes.data) && checkRes.data.length > 0;
+    if (hasFixed) {
+      baseFilters.push(`relative_strike=eq.${encodeURIComponent(fxKey)}`);
+    } else {
+      baseFilters.push(`strike_price=eq.${encodeURIComponent(String(params.strikePrice))}`);
+    }
   } else {
     baseFilters.push('relative_strike=eq.ATM');
   }
