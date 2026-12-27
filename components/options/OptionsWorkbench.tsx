@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Link2,
   Maximize2,
+  Minimize2,
   Minus,
   PanelLeft,
   Plus,
@@ -610,17 +611,6 @@ export default function OptionsWorkbench() {
 
       {/* Main Content Area */}
       <div className="ol-main">
-        <header className="ol-top">
-          <h1>{VIEW_TITLES[view]}</h1>
-          <div className="ol-top-right">
-            <span>
-              {hasData ? `Latest session ${latestDate}, times in IST` : 'No data loaded yet'}
-            </span>
-            <span className={`ol-proto ${meta?.providerMode === 'external-api' ? 'live' : ''}`}>
-              {meta?.providerMode === 'external-api' ? 'API connected' : 'Demo chain'}
-            </span>
-          </div>
-        </header>
 
         {/* Empty State (before first seed) */}
         {!loadingMeta && !hasData && view !== 'settings' ? (
@@ -890,6 +880,34 @@ export default function OptionsWorkbench() {
                   title="Set both strikes to ATM"
                 >
                   ATM
+                </button>
+                <button
+                  type="button"
+                  className="ol-btn"
+                  onClick={() => {
+                    const isFull = slim && !showSide;
+                    if (isFull) {
+                      setSlim(false);
+                      setShowSide(true);
+                    } else {
+                      setSlim(true);
+                      setShowSide(false);
+                    }
+                  }}
+                  aria-pressed={slim && !showSide}
+                  title={slim && !showSide ? 'Show both sidebars' : 'Collapse both sidebars for full screen'}
+                  style={{
+                    padding: '0 10px',
+                    fontSize: 11.5,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    color: slim && !showSide ? '#f1dca8' : undefined,
+                    borderColor: slim && !showSide ? 'rgba(214,181,116,0.45)' : undefined,
+                  }}
+                >
+                  {slim && !showSide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                  <span>{slim && !showSide ? 'Exit' : 'Full screen'}</span>
                 </button>
               </div>
             </div>
