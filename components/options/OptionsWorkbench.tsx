@@ -150,11 +150,12 @@ export default function OptionsWorkbench() {
   const [ceRelStrike, setCeRelStrike] = useState<string>('ATM');
   const [peRelStrike, setPeRelStrike] = useState<string>('ATM');
   const [strikeMode, setStrikeMode] = useState<'relative' | 'exact'>('relative');
-  const [ceExactInput, setCeExactInput] = useState<string>('');
-  const [peExactInput, setPeExactInput] = useState<string>('');
+  const [ceExactInput, setCeExactInput] = useState<string>('25500');
+  const [peExactInput, setPeExactInput] = useState<string>('25000');
   const [availableStrikesForDate, setAvailableStrikesForDate] = useState<number[]>([]);
   const [chartStyle, setChartStyle] = useState<'candles' | 'line'>('candles');
   const [sharedHoverTime, setSharedHoverTime] = useState<number | null>(null);
+  const [activeDataSource, setActiveDataSource] = useState<string>('');
   const fetchSeqRef = React.useRef(0);
   const isSupabaseMode = meta?.dataSource === 'supabase';
 
@@ -320,6 +321,7 @@ export default function OptionsWorkbench() {
         setCeCandles(data.ceCandles || []);
         setPeCandles(data.peCandles || []);
         setSyncReport(data.syncReport || null);
+        setActiveDataSource(String(data.dataSource || ''));
         setAvailableStrikesForDate(Array.isArray(data.availableStrikes) ? data.availableStrikes : []);
         if (typeof data.ceStrike === 'number' && data.ceStrike > 0) {
           setCeStrike(data.ceStrike);
@@ -846,8 +848,10 @@ export default function OptionsWorkbench() {
                     className="ol-btn"
                     onClick={() => {
                       if (strikeMode === 'relative') {
-                        if (ceStrike && !ceExactInput) setCeExactInput(String(ceStrike));
-                        if (peStrike && !peExactInput) setPeExactInput(String(peStrike));
+                        if (ceStrike) setCeExactInput(String(ceStrike));
+                        else if (!ceExactInput) setCeExactInput('25500');
+                        if (peStrike) setPeExactInput(String(peStrike));
+                        else if (!peExactInput) setPeExactInput('25000');
                         setStrikeMode('exact');
                       } else {
                         setStrikeMode('relative');
@@ -926,42 +930,6 @@ export default function OptionsWorkbench() {
                 {error}
               </div>
             )}
-
-            {isSupabaseMode &&
-              selectedDate !== 'ALL' &&
-              (() => {
-                const expectedExpiry = meta?.expiries?.find((exp) => exp >= selectedDate);
-                if (!expectedExpiry || !expiry || expiry === expectedExpiry) return null;
-                return (
-                  <div
-                    style={{
-                      padding: '9px 16px',
-                      background: 'rgba(217, 168, 87, 0.1)',
-                      borderBottom: '1px solid rgba(217, 168, 87, 0.35)',
-                      color: '#f1dca8',
-                      fontSize: 12,
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <span>
-                      Only the nearest weekly expiry (<strong>{expectedExpiry}</strong>) is synced
-                      for session <strong>{selectedDate}</strong> — chart shows{' '}
-                      <strong>{expectedExpiry}</strong> data, not <strong>{expiry}</strong>.
-                    </span>
-                    <button
-                      type="button"
-                      className="ol-btn"
-                      style={{ height: 24, fontSize: 11, padding: '0 8px' }}
-                      onClick={() => setExpiry(expectedExpiry)}
-                    >
-                      Use {expectedExpiry}
-                    </button>
-                  </div>
-                );
-              })()}
 
             {isSupabaseMode &&
               strikeMode === 'exact' &&

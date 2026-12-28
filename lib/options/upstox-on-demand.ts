@@ -61,6 +61,46 @@ export async function getUpstoxExpiriesAndDates(): Promise<{
   return { expiries, dates };
 }
 
+// Cache NIFTY spot close per session date (immutable historical data)
+const spotCloseCache = new Map<string, number>();
+
+export async function getUpstoxNiftySpotClose(dateStr: string): Promise<number | null> {
+  const cached = spotCloseCache.get(dateStr);
+  if (cached) return cached;
+  const token = getUpstoxToken();
+  if (!token) return null;
+
+  const fromDate = addDays(dateStr, -5);
+  const res = await fetch(
+    `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(NIFTY_KEY)}/day/${dateStr}/${fromDate}`,
+    {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) return null;
+  const json = (await res.json()) as {
+    data?: { candles?: [string, number, number, number, number][] };
+  };
+  const candles = json?.data?.candles || [];
+  if (candles.length === 0) return null;
+  // candles[0] is the latest day in [fromDate..dateStr]; use its open/close midpoint for stable ATM
+  const c = candles[0];
+  const refSpot = Number(c[4] ?? c[1]);
+  if (!Number.isFinite(refSpot) || refSpot <= 0) return null;
+  spotCloseCache.set(dateStr, refSpot);
+  return refSpot;
+}
+
+export function resolveRelativeStrikeFromSpot(spot: number, relStrike: string): number {
+  const atm = Math.round(spot / 50) * 50;
+  const upper = relStrike.toUpperCase();
+  if (upper === 'ATM') return atm;
+  const m = upper.match(/^ATM([+-]\d+)$/);
+  return m ? atm + Number(m[1]) * 50 : atm;
+}
+
 function getUpstoxToken(): string | null {
   const tok = (process.env.UPSTOX_ACCESS_TOKEN || '').trim();
   return tok || null;

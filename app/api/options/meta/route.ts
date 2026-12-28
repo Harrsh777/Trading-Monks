@@ -84,7 +84,11 @@ export async function GET(request: Request) {
         selectedExpiry,
         timeframes: ['5m'] as Timeframe[],
         selectedTimeframe: requestedTimeframe,
-        relativeStrikes: ['ATM'],
+        relativeStrikes: [
+          'ATM-10','ATM-9','ATM-8','ATM-7','ATM-6','ATM-5','ATM-4','ATM-3','ATM-2','ATM-1',
+          'ATM',
+          'ATM+1','ATM+2','ATM+3','ATM+4','ATM+5','ATM+6','ATM+7','ATM+8','ATM+9','ATM+10',
+        ],
         strikes: [],
         dates: expiryOnly ? expiries : dates,
         expiryDates: expiries,

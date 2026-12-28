@@ -8,7 +8,9 @@ import {
 } from '@/lib/options/supabase-db';
 import {
   fetchUpstoxOptionOnDemand,
+  getUpstoxNiftySpotClose,
   isUpstoxOnDemandConfigured,
+  resolveRelativeStrikeFromSpot,
 } from '@/lib/options/upstox-on-demand';
 import type { OptionsCombinedResponse, Timeframe } from '@/lib/options/types';
 
@@ -72,31 +74,46 @@ export async function GET(request: Request) {
         : [[], []];
 
       // On-Demand Upstox Fetch + Non-Blocking Cache:
-      // If exact strikes are requested on a specific session + expiry and missing from Supabase cache,
-      // fetch just those 2 contracts live from Upstox and cache them in the background!
+      // Works for BOTH Exact numeric strikes AND ATM±N relative strikes (resolves ATM via NIFTY spot close!)
       let fetchedLiveFromUpstox = false;
+      let resolvedCeNum = ceNum;
+      let resolvedPeNum = peNum;
+      let spotLatest: number | null = null;
+
       if (
         isUpstoxOnDemandConfigured() &&
         normalizedDate &&
         expiryDate &&
         expiryDate >= normalizedDate &&
-        ((ceCandles.length === 0 && ceNum !== undefined) ||
-          (peCandles.length === 0 && peNum !== undefined))
+        (ceCandles.length === 0 || peCandles.length === 0)
       ) {
+        if (resolvedCeNum === undefined || resolvedPeNum === undefined) {
+          const spot = await getUpstoxNiftySpotClose(normalizedDate).catch(() => null);
+          if (spot && spot > 0) {
+            spotLatest = spot;
+            if (resolvedCeNum === undefined) {
+              resolvedCeNum = resolveRelativeStrikeFromSpot(spot, ceRel || 'ATM');
+            }
+            if (resolvedPeNum === undefined) {
+              resolvedPeNum = resolveRelativeStrikeFromSpot(spot, peRel || 'ATM');
+            }
+          }
+        }
+
         const [ceLive, peLive] = await Promise.all([
-          ceCandles.length === 0 && ceNum !== undefined
+          ceCandles.length === 0 && resolvedCeNum !== undefined
             ? fetchUpstoxOptionOnDemand({
                 expiryDate,
-                strikePrice: ceNum,
+                strikePrice: resolvedCeNum,
                 optionType: 'CE',
                 timeframe,
                 date: normalizedDate,
               }).catch(() => null)
             : Promise.resolve(null),
-          peCandles.length === 0 && peNum !== undefined
+          peCandles.length === 0 && resolvedPeNum !== undefined
             ? fetchUpstoxOptionOnDemand({
                 expiryDate,
-                strikePrice: peNum,
+                strikePrice: resolvedPeNum,
                 optionType: 'PE',
                 timeframe,
                 date: normalizedDate,
@@ -135,15 +152,15 @@ export async function GET(request: Request) {
         dataSource: fetchedLiveFromUpstox ? 'upstox_ondemand' : 'supabase',
         underlying,
         expiryDate: expiryDate || normalizedDate || '',
-        ceStrike: ceNum ?? lastCe?.strikePrice ?? 0,
-        peStrike: peNum ?? lastPe?.strikePrice ?? 0,
+        ceStrike: resolvedCeNum ?? lastCe?.strikePrice ?? 0,
+        peStrike: resolvedPeNum ?? lastPe?.strikePrice ?? 0,
         ceRelativeStrike: ceRel ?? null,
         peRelativeStrike: peRel ?? null,
         timeframe,
         date: normalizedDate,
         fromDate,
         toDate,
-        spotLatest: lastCe?.spot ?? lastPe?.spot ?? null,
+        spotLatest: lastCe?.spot ?? lastPe?.spot ?? spotLatest ?? null,
         ceIvLatest: lastCe?.iv ?? null,
         peIvLatest: lastPe?.iv ?? null,
         combined,
