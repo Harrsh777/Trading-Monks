@@ -65,22 +65,35 @@ const SINGLE_EXPIRY = typeof args.expiry === 'string' ? args.expiry : null;
 const FROM_EXPIRY = typeof args.from === 'string' ? args.from : '2026-07-01';
 const TO_EXPIRY = typeof args.to === 'string' ? args.to : '2026-12-31';
 const INTERVAL = String(args.interval || '5minute');
+const LOOKBACK_DAYS = Math.max(7, Math.min(60, Number(args.days || 14))); // 14 = weekly + bi-weekly, 30 = monthly
 const TIMEFRAME = INTERVAL === '1minute' ? '1m' : INTERVAL === '15minute' ? '15m' : '5m';
 const DRY_RUN = Boolean(args['dry-run']);
+const FORCE = Boolean(args.force);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function upstoxGet(endpoint, attempt = 1) {
-  const res = await fetch(`https://api.upstox.com${endpoint}`, {
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${UPSTOX_TOKEN}`,
-    },
-  });
-  if ((res.status === 429 || res.status >= 500) && attempt <= 4) {
-    const backoff = 1000 * Math.pow(2, attempt);
-    console.warn(`  [retry ${attempt}] HTTP ${res.status} on ${endpoint}, waiting ${backoff}ms`);
+  let res;
+  try {
+    res = await fetch(`https://api.upstox.com${endpoint}`, {
+      signal: AbortSignal.timeout(25000),
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${UPSTOX_TOKEN}`,
+      },
+    });
+  } catch (err) {
+    if (attempt <= 6) {
+      const backoff = Math.min(30000, 2000 * Math.pow(2, attempt - 1));
+      console.warn(`  [network retry ${attempt}/6] ${err.message} on ${endpoint}, waiting ${backoff}ms`);
+      await sleep(backoff);
+      return upstoxGet(endpoint, attempt + 1);
+    }
+    throw err;
+  }
+  if ((res.status === 429 || res.status >= 500) && attempt <= 6) {
+    const backoff = Math.min(30000, 1000 * Math.pow(2, attempt));
+    console.warn(`  [retry ${attempt}/6] HTTP ${res.status} on ${endpoint}, waiting ${backoff}ms`);
     await sleep(backoff);
     return upstoxGet(endpoint, attempt + 1);
   }
@@ -91,17 +104,33 @@ async function upstoxGet(endpoint, attempt = 1) {
   return JSON.parse(text);
 }
 
-async function sbFetch(endpoint, opts = {}) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
-    ...opts,
-    signal: AbortSignal.timeout(20000),
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      'Content-Type': 'application/json',
-      ...(opts.headers || {}),
-    },
-  });
+async function sbFetch(endpoint, opts = {}, attempt = 1) {
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
+      ...opts,
+      signal: AbortSignal.timeout(25000),
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        ...(opts.headers || {}),
+      },
+    });
+  } catch (err) {
+    if (attempt <= 6) {
+      const backoff = Math.min(30000, 2000 * Math.pow(2, attempt - 1));
+      console.warn(`  [supabase retry ${attempt}/6] ${err.message}, waiting ${backoff}ms`);
+      await sleep(backoff);
+      return sbFetch(endpoint, opts, attempt + 1);
+    }
+    throw err;
+  }
+  if (res.status >= 500 && attempt <= 5) {
+    const backoff = Math.min(20000, 1500 * attempt);
+    await sleep(backoff);
+    return sbFetch(endpoint, opts, attempt + 1);
+  }
   if (!res.ok) {
     const t = await res.text();
     throw new Error(`Supabase ${endpoint} HTTP ${res.status}: ${t.slice(0, 250)}`);
@@ -164,7 +193,7 @@ async function logSync(entry) {
 
 async function main() {
   console.log(`Upstox Expired Options -> Supabase Backfill`);
-  console.log(`  Range: ±${RANGE_PTS} pts around spot | Interval: ${TIMEFRAME} | Dry run: ${DRY_RUN}`);
+  console.log(`  Range: ±${RANGE_PTS} pts around spot | Lookback: ${LOOKBACK_DAYS}d | Interval: ${TIMEFRAME} | Dry run: ${DRY_RUN}`);
 
   const expRes = await upstoxGet(
     `/v2/expired-instruments/expiries?instrument_key=${encodeURIComponent(NIFTY_KEY)}`
@@ -186,7 +215,7 @@ async function main() {
   let grandErrors = 0;
 
   for (const expDate of expiries) {
-    const windowFrom = addDays(expDate, -7);
+    const windowFrom = addDays(expDate, -LOOKBACK_DAYS);
     const avgSpot = await getSpotForWindow(windowFrom, expDate);
     if (!avgSpot) {
       console.warn(`[skip] ${expDate}: could not fetch spot close`);
@@ -219,7 +248,7 @@ async function main() {
       const optType = String(c.instrument_type).toUpperCase();
       const relKey = `FX_${strike}`;
 
-      if (synced.has(`${relKey}|${optType}`)) continue;
+      if (!FORCE && synced.has(`${relKey}|${optType}`)) continue;
 
       try {
         const candleRes = await upstoxGet(

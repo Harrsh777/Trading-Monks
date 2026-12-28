@@ -6,6 +6,10 @@ import {
   getSupabaseOptionCandles,
   isSupabaseOptionsConfigured,
 } from '@/lib/options/supabase-db';
+import {
+  fetchUpstoxOptionOnDemand,
+  isUpstoxOnDemandConfigured,
+} from '@/lib/options/upstox-on-demand';
 import type { OptionsCombinedResponse, Timeframe } from '@/lib/options/types';
 
 export async function GET(request: Request) {
@@ -33,7 +37,7 @@ export async function GET(request: Request) {
       const ceRel = ceRelParam ? ceRelParam.toUpperCase() : ceNum === undefined ? 'ATM' : undefined;
       const peRel = peRelParam ? peRelParam.toUpperCase() : peNum === undefined ? 'ATM' : undefined;
 
-      const [ceCandles, peCandles] = await Promise.all([
+      let [ceCandles, peCandles] = await Promise.all([
         getSupabaseOptionCandles({
           underlying,
           relativeStrike: ceRel,
@@ -42,11 +46,12 @@ export async function GET(request: Request) {
           timeframe,
           expiryFlag,
           expiryCode,
+          expiryDate: expiryDate || null,
           date: normalizedDate,
           fromDate,
           toDate,
           warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
-        }),
+        }).catch(() => []),
         getSupabaseOptionCandles({
           underlying,
           relativeStrike: peRel,
@@ -55,12 +60,55 @@ export async function GET(request: Request) {
           timeframe,
           expiryFlag,
           expiryCode,
+          expiryDate: expiryDate || null,
           date: normalizedDate,
           fromDate,
           toDate,
           warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
-        }),
+        }).catch(() => []),
       ]);
+
+      // On-Demand Upstox Fetch + Non-Blocking Cache:
+      // If exact strikes are requested on a specific session + expiry and missing from Supabase cache,
+      // fetch just those 2 contracts live from Upstox and cache them in the background!
+      let fetchedLiveFromUpstox = false;
+      if (
+        isUpstoxOnDemandConfigured() &&
+        normalizedDate &&
+        expiryDate &&
+        expiryDate >= normalizedDate &&
+        ((ceCandles.length === 0 && ceNum !== undefined) ||
+          (peCandles.length === 0 && peNum !== undefined))
+      ) {
+        const [ceLive, peLive] = await Promise.all([
+          ceCandles.length === 0 && ceNum !== undefined
+            ? fetchUpstoxOptionOnDemand({
+                expiryDate,
+                strikePrice: ceNum,
+                optionType: 'CE',
+                timeframe,
+                date: normalizedDate,
+              }).catch(() => null)
+            : Promise.resolve(null),
+          peCandles.length === 0 && peNum !== undefined
+            ? fetchUpstoxOptionOnDemand({
+                expiryDate,
+                strikePrice: peNum,
+                optionType: 'PE',
+                timeframe,
+                date: normalizedDate,
+              }).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (ceLive && ceLive.bars.length > 0) {
+          ceCandles = ceLive.bars;
+          fetchedLiveFromUpstox = true;
+        }
+        if (peLive && peLive.bars.length > 0) {
+          peCandles = peLive.bars;
+          fetchedLiveFromUpstox = true;
+        }
+      }
 
       const { candles: combined, syncReport } = combineOptionCandles(ceCandles, peCandles);
       const lastCe = ceCandles[ceCandles.length - 1];
@@ -81,7 +129,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json({
         success: true,
-        dataSource: 'supabase',
+        dataSource: fetchedLiveFromUpstox ? 'upstox_ondemand' : 'supabase',
         underlying,
         expiryDate: expiryDate || normalizedDate || '',
         ceStrike: ceNum ?? lastCe?.strikePrice ?? 0,

@@ -283,6 +283,7 @@ export default function OptionsWorkbench() {
         date: selectedDate,
         warmupBars: '100',
       });
+      if (expiry) qs.set('expiry', expiry);
 
       if (strikeMode === 'exact') {
         const ceVal = Number(ceExactInput);

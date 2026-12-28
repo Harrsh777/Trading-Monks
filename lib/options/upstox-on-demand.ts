@@ -1,0 +1,211 @@
+import type { OptionType, Timeframe } from './types';
+import type { ExtendedOHLCBar } from './supabase-db';
+
+/**
+ * On-Demand Upstox Expired Options Fetcher + Non-Blocking Supabase Cache.
+ *
+ * Benefits:
+ *  - Zero bulk backfills needed (works for ANY strike ±1000/±1500/±3000 pts and ANY expiry!)
+ *  - Caches contract lists in memory per expiry_date (eliminates repeated contract-list calls)
+ *  - Graceful fallback: if Supabase cache write fails (e.g. free-tier disk full),
+ *    candles are STILL returned to the user chart immediately with zero crash!
+ */
+
+const NIFTY_KEY = 'NSE_INDEX|Nifty 50';
+
+// In-memory cache of expiry -> Map<"strike|CE", instrument_key>
+const contractCache = new Map<string, Map<string, string>>();
+// In-memory candle cache for hot session re-clicks (short TTL, zero DB load)
+const hotCandleCache = new Map<string, { ts: number; bars: ExtendedOHLCBar[] }>();
+const HOT_TTL_MS = 5 * 60 * 1000;
+
+function getUpstoxToken(): string | null {
+  const tok = (process.env.UPSTOX_ACCESS_TOKEN || '').trim();
+  return tok || null;
+}
+
+export function isUpstoxOnDemandConfigured(): boolean {
+  return getUpstoxToken() !== null;
+}
+
+function toUpstoxInterval(tf: Timeframe): string {
+  if (tf === '1m') return '1minute';
+  if (tf === '15m') return '15minute';
+  return '5minute';
+}
+
+function addDays(dateStr: string, delta: number): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+async function fetchContractsForExpiry(expiryDate: string, token: string): Promise<Map<string, string>> {
+  const cached = contractCache.get(expiryDate);
+  if (cached) return cached;
+
+  const res = await fetch(
+    `https://api.upstox.com/v2/expired-instruments/option/contract?instrument_key=${encodeURIComponent(NIFTY_KEY)}&expiry_date=${encodeURIComponent(expiryDate)}`,
+    {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(12000),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Upstox contract list HTTP ${res.status} for expiry ${expiryDate}`);
+  }
+  const json = (await res.json()) as {
+    data?: { strike_price: number; instrument_type: string; instrument_key: string }[];
+  };
+  const map = new Map<string, string>();
+  for (const c of json.data || []) {
+    const key = `${Number(c.strike_price)}|${String(c.instrument_type).toUpperCase()}`;
+    map.set(key, c.instrument_key);
+  }
+  if (map.size > 0) contractCache.set(expiryDate, map);
+  return map;
+}
+
+async function saveToSupabaseCacheBestEffort(
+  bars: ExtendedOHLCBar[],
+  expiryDate: string,
+  strikePrice: number,
+  optionType: OptionType,
+  timeframe: Timeframe
+): Promise<void> {
+  if (bars.length === 0) return;
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
+  if (!url || !key) return;
+
+  const relKey = `FX_${strikePrice}`;
+  const payload = bars.map((b) => ({
+    underlying: 'NIFTY',
+    expiry_flag: 'WEEK',
+    expiry_code: 1,
+    expiry_date: expiryDate,
+    relative_strike: relKey,
+    strike_price: strikePrice,
+    option_type: optionType,
+    timeframe,
+    trade_date: b.tradeDate,
+    ts: b.timestamp,
+    open: b.open,
+    high: b.high,
+    low: b.low,
+    close: b.close,
+    volume: b.volume ?? 0,
+    oi: b.oi ?? 0,
+    iv: null,
+    spot: null,
+    is_expiry_day: b.tradeDate === expiryDate,
+    source: 'upstox_ondemand',
+  }));
+
+  try {
+    await fetch(
+      `${url}/rest/v1/tm_options_ohlc?on_conflict=underlying,expiry_flag,expiry_code,relative_strike,option_type,timeframe,ts`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+  } catch {
+    // Non-fatal: DB cache write failure (e.g. disk full) never breaks chart display
+  }
+}
+
+export async function fetchUpstoxOptionOnDemand(params: {
+  expiryDate: string;
+  strikePrice: number;
+  optionType: OptionType;
+  timeframe: Timeframe;
+  date: string; // YYYY-MM-DD session date to return
+}): Promise<{ bars: ExtendedOHLCBar[]; source: 'hot_cache' | 'upstox_live'; latencyMs: number }> {
+  const startMs = Date.now();
+  const token = getUpstoxToken();
+  if (!token) {
+    throw new Error('UPSTOX_ACCESS_TOKEN not configured');
+  }
+
+  const cacheKey = `${params.expiryDate}|${params.strikePrice}|${params.optionType}|${params.timeframe}|${params.date}`;
+  const hot = hotCandleCache.get(cacheKey);
+  if (hot && Date.now() - hot.ts < HOT_TTL_MS) {
+    return { bars: hot.bars, source: 'hot_cache', latencyMs: Date.now() - startMs };
+  }
+
+  const contracts = await fetchContractsForExpiry(params.expiryDate, token);
+  const instrumentKey = contracts.get(`${params.strikePrice}|${params.optionType}`);
+  if (!instrumentKey) {
+    return { bars: [], source: 'upstox_live', latencyMs: Date.now() - startMs };
+  }
+
+  const interval = toUpstoxInterval(params.timeframe);
+  // Fetch the requested session date directly (plus 1 day buffer for clean timezone bounds)
+  const fromDate = addDays(params.date, -1);
+  const toDate = params.date;
+
+  const res = await fetch(
+    `https://api.upstox.com/v2/expired-instruments/historical-candle/${encodeURIComponent(instrumentKey)}/${interval}/${toDate}/${fromDate}`,
+    {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(12000),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Upstox candle HTTP ${res.status} for ${params.strikePrice} ${params.optionType}`);
+  }
+
+  const json = (await res.json()) as {
+    data?: { candles?: [string, number, number, number, number, number, number][] };
+  };
+  const raw = json?.data?.candles || [];
+
+  const bars: ExtendedOHLCBar[] = raw
+    .map((bar) => {
+      const ts = Math.floor(Date.parse(bar[0]) / 1000);
+      const tradeDate = new Date((ts + 19800) * 1000).toISOString().slice(0, 10);
+      return {
+        timestamp: ts,
+        open: Number(bar[1]),
+        high: Number(bar[2]),
+        low: Number(bar[3]),
+        close: Number(bar[4]),
+        volume: Math.round(Number(bar[5] ?? 0)),
+        oi: Math.round(Number(bar[6] ?? 0)),
+        iv: null,
+        spot: null,
+        strikePrice: params.strikePrice,
+        tradeDate,
+        isExpiryDay: tradeDate === params.expiryDate,
+      };
+    })
+    .filter((b) => b.tradeDate === params.date)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  hotCandleCache.set(cacheKey, { ts: Date.now(), bars });
+
+  // Non-blocking best-effort write to Supabase cache
+  void saveToSupabaseCacheBestEffort(
+    bars,
+    params.expiryDate,
+    params.strikePrice,
+    params.optionType,
+    params.timeframe
+  );
+
+  return { bars, source: 'upstox_live', latencyMs: Date.now() - startMs };
+}

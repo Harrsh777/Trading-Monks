@@ -191,6 +191,7 @@ export async function getSupabaseOptionCandles(params: {
   timeframe?: Timeframe;
   expiryFlag?: 'WEEK' | 'MONTH';
   expiryCode?: number;
+  expiryDate?: string | null;
   date?: string | null;
   fromDate?: string | null;
   toDate?: string | null;
@@ -213,21 +214,35 @@ export async function getSupabaseOptionCandles(params: {
   if (relStrike) {
     baseFilters.push(`relative_strike=eq.${encodeURIComponent(relStrike)}`);
   } else if (typeof params.strikePrice === 'number' && Number.isFinite(params.strikePrice)) {
-    // Prefer exact fixed Upstox expired contracts (FX_<strike>) if synced; fall back to Dhan rolling rows
+    // Prefer exact fixed Upstox expired contracts (FX_<strike>) for the requested expiryDate if synced;
+    // then any FX_<strike> on that date; otherwise fall back to Dhan rolling rows.
     const fxKey = `FX_${params.strikePrice}`;
-    const checkFilters = [
+    const commonFx = [
       ...baseFilters,
       `relative_strike=eq.${encodeURIComponent(fxKey)}`,
       ...(params.date ? [`trade_date=eq.${encodeURIComponent(params.date)}`] : []),
     ];
-    const checkRes = await supabaseRequest(
-      `tm_options_ohlc?select=id&${checkFilters.join('&')}&limit=1`
-    );
-    const hasFixed = Array.isArray(checkRes.data) && checkRes.data.length > 0;
-    if (hasFixed) {
-      baseFilters.push(`relative_strike=eq.${encodeURIComponent(fxKey)}`);
-    } else {
-      baseFilters.push(`strike_price=eq.${encodeURIComponent(String(params.strikePrice))}`);
+    let matchedExactExpiry = false;
+    if (params.expiryDate) {
+      const expCheck = await supabaseRequest(
+        `tm_options_ohlc?select=id&${commonFx.join('&')}&expiry_date=eq.${encodeURIComponent(params.expiryDate)}&limit=1`
+      );
+      if (Array.isArray(expCheck.data) && expCheck.data.length > 0) {
+        baseFilters.push(`relative_strike=eq.${encodeURIComponent(fxKey)}`);
+        baseFilters.push(`expiry_date=eq.${encodeURIComponent(params.expiryDate)}`);
+        matchedExactExpiry = true;
+      }
+    }
+    if (!matchedExactExpiry) {
+      const checkRes = await supabaseRequest(
+        `tm_options_ohlc?select=id&${commonFx.join('&')}&limit=1`
+      );
+      const hasFixed = Array.isArray(checkRes.data) && checkRes.data.length > 0;
+      if (hasFixed) {
+        baseFilters.push(`relative_strike=eq.${encodeURIComponent(fxKey)}`);
+      } else {
+        baseFilters.push(`strike_price=eq.${encodeURIComponent(String(params.strikePrice))}`);
+      }
     }
   } else {
     baseFilters.push('relative_strike=eq.ATM');
