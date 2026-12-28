@@ -31,42 +31,45 @@ export async function GET(request: Request) {
 
     const normalizedDate = !date || date === 'ALL' ? null : date;
 
-    if (isSupabaseOptionsConfigured()) {
+    if (isSupabaseOptionsConfigured() || isUpstoxOnDemandConfigured()) {
       const ceNum = ceStrikeParam && Number.isFinite(Number(ceStrikeParam)) ? Number(ceStrikeParam) : undefined;
       const peNum = peStrikeParam && Number.isFinite(Number(peStrikeParam)) ? Number(peStrikeParam) : undefined;
       const ceRel = ceRelParam ? ceRelParam.toUpperCase() : ceNum === undefined ? 'ATM' : undefined;
       const peRel = peRelParam ? peRelParam.toUpperCase() : peNum === undefined ? 'ATM' : undefined;
 
-      let [ceCandles, peCandles] = await Promise.all([
-        getSupabaseOptionCandles({
-          underlying,
-          relativeStrike: ceRel,
-          strikePrice: ceNum,
-          optionType: 'CE',
-          timeframe,
-          expiryFlag,
-          expiryCode,
-          expiryDate: expiryDate || null,
-          date: normalizedDate,
-          fromDate,
-          toDate,
-          warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
-        }).catch(() => []),
-        getSupabaseOptionCandles({
-          underlying,
-          relativeStrike: peRel,
-          strikePrice: peNum,
-          optionType: 'PE',
-          timeframe,
-          expiryFlag,
-          expiryCode,
-          expiryDate: expiryDate || null,
-          date: normalizedDate,
-          fromDate,
-          toDate,
-          warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
-        }).catch(() => []),
-      ]);
+      // Try Supabase cache first when configured; gracefully fall through to Upstox live if DB is offline!
+      let [ceCandles, peCandles] = isSupabaseOptionsConfigured()
+        ? await Promise.all([
+            getSupabaseOptionCandles({
+              underlying,
+              relativeStrike: ceRel,
+              strikePrice: ceNum,
+              optionType: 'CE',
+              timeframe,
+              expiryFlag,
+              expiryCode,
+              expiryDate: expiryDate || null,
+              date: normalizedDate,
+              fromDate,
+              toDate,
+              warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
+            }).catch(() => []),
+            getSupabaseOptionCandles({
+              underlying,
+              relativeStrike: peRel,
+              strikePrice: peNum,
+              optionType: 'PE',
+              timeframe,
+              expiryFlag,
+              expiryCode,
+              expiryDate: expiryDate || null,
+              date: normalizedDate,
+              fromDate,
+              toDate,
+              warmupBars: Number.isFinite(warmupBars) ? warmupBars : 0,
+            }).catch(() => []),
+          ])
+        : [[], []];
 
       // On-Demand Upstox Fetch + Non-Blocking Cache:
       // If exact strikes are requested on a specific session + expiry and missing from Supabase cache,

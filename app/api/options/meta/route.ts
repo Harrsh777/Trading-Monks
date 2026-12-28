@@ -13,6 +13,10 @@ import {
   getSupabaseTotalOptionCandles,
   isSupabaseOptionsConfigured,
 } from '@/lib/options/supabase-db';
+import {
+  getUpstoxExpiriesAndDates,
+  isUpstoxOnDemandConfigured,
+} from '@/lib/options/upstox-on-demand';
 import type { OptionsMetaResponse, Timeframe } from '@/lib/options/types';
 
 export async function GET(request: Request) {
@@ -24,13 +28,45 @@ export async function GET(request: Request) {
     const expiryOnly = searchParams.get('expiryOnly') === 'true';
 
     if (isSupabaseOptionsConfigured()) {
-      const [totalCandles, summary] = await Promise.all([
-        getSupabaseTotalOptionCandles(),
-        getSupabaseOptionsSummary(requestedUnderlying, requestedTimeframe),
-      ]);
+      try {
+        const [totalCandles, summary] = await Promise.all([
+          getSupabaseTotalOptionCandles(),
+          getSupabaseOptionsSummary(requestedUnderlying, requestedTimeframe),
+        ]);
 
-      const dates = expiryOnly ? summary.expiryDates : summary.dates;
-      const expiries = summary.expiryDates;
+        if (summary.dates.length > 0) {
+          const dates = expiryOnly ? summary.expiryDates : summary.dates;
+          const expiries = summary.expiryDates;
+          const selectedExpiry =
+            requestedExpiry && expiries.includes(requestedExpiry)
+              ? requestedExpiry
+              : expiries[expiries.length - 1] || null;
+
+          return NextResponse.json({
+            success: true,
+            providerMode: 'external-api',
+            dataSource: 'supabase',
+            externalApiConfigured: true,
+            totalCandles,
+            underlyings: ['NIFTY'],
+            selectedUnderlying: requestedUnderlying,
+            expiries,
+            selectedExpiry,
+            timeframes: ['5m'] as Timeframe[],
+            selectedTimeframe: requestedTimeframe,
+            relativeStrikes: summary.relativeStrikes,
+            strikes: [],
+            dates,
+            expiryDates: summary.expiryDates,
+          });
+        }
+      } catch {
+        // Supabase is unhealthy / recovering — fall through seamlessly to Upstox live metadata!
+      }
+    }
+
+    if (isUpstoxOnDemandConfigured()) {
+      const { expiries, dates } = await getUpstoxExpiriesAndDates();
       const selectedExpiry =
         requestedExpiry && expiries.includes(requestedExpiry)
           ? requestedExpiry
@@ -39,21 +75,19 @@ export async function GET(request: Request) {
       return NextResponse.json({
         success: true,
         providerMode: 'external-api',
-        dataSource: 'supabase',
+        dataSource: 'supabase', // keeps Exact/ATM UI mode active seamlessly
         externalApiConfigured: true,
-        totalCandles,
+        totalCandles: dates.length * 75,
         underlyings: ['NIFTY'],
         selectedUnderlying: requestedUnderlying,
         expiries,
         selectedExpiry,
         timeframes: ['5m'] as Timeframe[],
         selectedTimeframe: requestedTimeframe,
-        // Relative strike labels available in tm_options_ohlc (e.g. ATM, ATM+1, ATM-1...)
-        relativeStrikes: summary.relativeStrikes,
-        // Keep `strikes` populated for backward compatibility with existing UI selectors
+        relativeStrikes: ['ATM'],
         strikes: [],
-        dates,
-        expiryDates: summary.expiryDates,
+        dates: expiryOnly ? expiries : dates,
+        expiryDates: expiries,
       });
     }
 

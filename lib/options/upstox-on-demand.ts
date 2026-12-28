@@ -18,6 +18,48 @@ const contractCache = new Map<string, Map<string, string>>();
 // In-memory candle cache for hot session re-clicks (short TTL, zero DB load)
 const hotCandleCache = new Map<string, { ts: number; bars: ExtendedOHLCBar[] }>();
 const HOT_TTL_MS = 5 * 60 * 1000;
+// In-memory cache of Upstox expiries (1 hour TTL)
+let expiriesCache: { ts: number; expiries: string[] } | null = null;
+const EXPIRIES_TTL_MS = 60 * 60 * 1000;
+
+export async function getUpstoxExpiriesAndDates(): Promise<{
+  expiries: string[];
+  dates: string[];
+}> {
+  const token = getUpstoxToken();
+  if (!token) throw new Error('UPSTOX_ACCESS_TOKEN not configured');
+
+  let expiries: string[];
+  if (expiriesCache && Date.now() - expiriesCache.ts < EXPIRIES_TTL_MS) {
+    expiries = expiriesCache.expiries;
+  } else {
+    const res = await fetch(
+      `https://api.upstox.com/v2/expired-instruments/expiries?instrument_key=${encodeURIComponent(NIFTY_KEY)}`,
+      {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) throw new Error(`Upstox expiries HTTP ${res.status}`);
+    const json = (await res.json()) as { data?: string[] };
+    expiries = (json.data || []).sort();
+    if (expiries.length > 0) expiriesCache = { ts: Date.now(), expiries };
+  }
+
+  // Generate weekday trading dates from earliest expiry up to latest expiry
+  const dates: string[] = [];
+  if (expiries.length > 0) {
+    const cur = new Date(`${expiries[0]}T00:00:00Z`);
+    const end = new Date(`${expiries[expiries.length - 1]}T00:00:00Z`);
+    while (cur <= end) {
+      const dow = cur.getUTCDay();
+      if (dow !== 0 && dow !== 6) dates.push(cur.toISOString().slice(0, 10));
+      cur.setUTCDate(cur.getUTCDate() + 1);
+    }
+  }
+  return { expiries, dates };
+}
 
 function getUpstoxToken(): string | null {
   const tok = (process.env.UPSTOX_ACCESS_TOKEN || '').trim();
