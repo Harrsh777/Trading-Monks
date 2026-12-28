@@ -7,8 +7,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   Database,
   LayoutDashboard,
+  LayoutGrid,
   Link2,
   Maximize2,
   Minimize2,
@@ -26,6 +28,12 @@ import {
 import OptionsChartSuite from './OptionsChartSuite';
 import IndicatorPanel from './IndicatorPanel';
 import SessionCalendarPicker from './SessionCalendarPicker';
+import WorkspaceCustomizer, {
+  DEFAULT_WORKSPACE,
+  loadWorkspaceConfig,
+  saveWorkspaceConfig,
+  type WorkspaceConfig,
+} from './WorkspaceCustomizer';
 import './optionslab.css';
 import type {
   CombinedOHLCBar,
@@ -136,6 +144,9 @@ export default function OptionsWorkbench() {
   const [view, setView] = useState<ActiveView>('studio');
   const [slim, setSlim] = useState(false);
   const [showSide, setShowSide] = useState(true);
+  const [showCustomizer, setShowCustomizer] = useState(false);
+  const [workspace, setWorkspace] = useState<WorkspaceConfig>(DEFAULT_WORKSPACE);
+  const [viewportH, setViewportH] = useState<number>(860);
   const [focusCombined, setFocusCombined] = useState(false);
   const [ceOpen, setCeOpen] = useState(true);
   const [peOpen, setPeOpen] = useState(true);
@@ -164,6 +175,7 @@ export default function OptionsWorkbench() {
   const [combinedCandles, setCombinedCandles] = useState<CombinedOHLCBar[]>([]);
   const [ceCandles, setCeCandles] = useState<OHLCBar[]>([]);
   const [peCandles, setPeCandles] = useState<OHLCBar[]>([]);
+  const [niftyCandles, setNiftyCandles] = useState<OHLCBar[]>([]);
   const [syncReport, setSyncReport] = useState<SyncReport | null>(null);
 
   const [indicators, setIndicators] = useState<IndicatorConfig[]>(getInitialIndicators);
@@ -184,7 +196,7 @@ export default function OptionsWorkbench() {
     loading: boolean;
   } | null>(null);
 
-  // Hydrate persisted indicators
+  // Hydrate persisted indicators & workspace layout
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -192,11 +204,28 @@ export default function OptionsWorkbench() {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) setIndicators(parsed);
       }
+      setWorkspace(loadWorkspaceConfig());
+      setViewportH(window.innerHeight);
     } catch {
       // ignore
     } finally {
       setHydrated(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setViewportH(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveWorkspaceConfig(workspace);
+  }, [workspace, hydrated]);
+
+  const updateWorkspace = useCallback((patch: Partial<WorkspaceConfig>) => {
+    setWorkspace((prev) => ({ ...prev, ...patch }));
   }, []);
 
   useEffect(() => {
@@ -307,6 +336,7 @@ export default function OptionsWorkbench() {
           setCombinedCandles([]);
           setCeCandles([]);
           setPeCandles([]);
+          setNiftyCandles([]);
           setSyncReport(null);
           return;
         }
@@ -328,6 +358,7 @@ export default function OptionsWorkbench() {
         setCombinedCandles(data.combined || []);
         setCeCandles(data.ceCandles || []);
         setPeCandles(data.peCandles || []);
+        setNiftyCandles(Array.isArray(data.niftyCandles) ? data.niftyCandles : []);
         setSyncReport(data.syncReport || null);
         setActiveDataSource(String(data.dataSource || ''));
         setAvailableStrikesForDate(Array.isArray(data.availableStrikes) ? data.availableStrikes : []);
@@ -353,6 +384,7 @@ export default function OptionsWorkbench() {
       setCombinedCandles([]);
       setCeCandles([]);
       setPeCandles([]);
+      setNiftyCandles([]);
       setSyncReport(null);
       return;
     }
@@ -377,6 +409,7 @@ export default function OptionsWorkbench() {
       setCombinedCandles(data.combined || []);
       setCeCandles(data.ceCandles || []);
       setPeCandles(data.peCandles || []);
+      setNiftyCandles(Array.isArray(data.niftyCandles) ? data.niftyCandles : []);
       setSyncReport(data.syncReport || null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch candles');
@@ -659,7 +692,64 @@ export default function OptionsWorkbench() {
         ) : view === 'studio' ? (
           /* ===================== BACKTESTING STUDIO ===================== */
           <section className="ol-studio">
-            {/* Compact Workspace Bar */}
+            {/* Compact Top Bar (when user minimizes controls for maximum chart view) */}
+            {workspace.compactTopBar ? (
+              <div className="ol-compact-bar" role="group" aria-label="Compact workspace summary">
+                <div className="ol-compact-summary">
+                  <strong>{underlying}</strong>
+                  <span>{selectedDate}</span>
+                  <span>·</span>
+                  <span>Exp {expiry || '—'}</span>
+                  <span>·</span>
+                  <span>{timeframe}</span>
+                  <span>·</span>
+                  <span style={{ color: '#7ea9e6' }}>{ceStrike ?? '—'} CE</span>
+                  <span>+</span>
+                  <span style={{ color: '#c99ade' }}>{peStrike ?? '—'} PE</span>
+                  {loadingCandles && <span style={{ color: '#f1dca8' }}>· Loading…</span>}
+                </div>
+                <div className="ol-compact-actions">
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    style={{ height: 26, fontSize: 11, padding: '0 8px' }}
+                    onClick={() => updateWorkspace({ compactTopBar: false })}
+                    title="Expand full controls bar"
+                  >
+                    Controls
+                  </button>
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    style={{
+                      height: 26,
+                      fontSize: 11,
+                      padding: '0 8px',
+                      color: showCustomizer ? '#f1dca8' : undefined,
+                      borderColor: showCustomizer ? 'rgba(214,181,116,0.45)' : undefined,
+                    }}
+                    onClick={() => setShowCustomizer((c) => !c)}
+                  >
+                    <LayoutGrid size={12} />
+                    Customize
+                  </button>
+                  <button
+                    type="button"
+                    className="ol-btn"
+                    style={{ height: 26, fontSize: 11, padding: '0 8px' }}
+                    onClick={() => {
+                      setSlim(false);
+                      setShowSide(true);
+                      updateWorkspace({ compactTopBar: false });
+                    }}
+                    title="Exit full screen view"
+                  >
+                    <Minimize2 size={12} />
+                    Exit
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="ol-bar" role="group" aria-label="Workspace controls">
               <label className="ol-field" style={{ width: 104 }}>
                 <span>Underlying</span>
@@ -944,18 +1034,39 @@ export default function OptionsWorkbench() {
                 <button
                   type="button"
                   className="ol-btn"
+                  onClick={() => setShowCustomizer((c) => !c)}
+                  aria-pressed={showCustomizer}
+                  title="Customize workspace layout, chart visibility, split ratio, and heights"
+                  style={{
+                    padding: '0 10px',
+                    fontSize: 11.5,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    color: showCustomizer ? '#f1dca8' : undefined,
+                    borderColor: showCustomizer ? 'rgba(214,181,116,0.45)' : undefined,
+                  }}
+                >
+                  <LayoutGrid size={13} />
+                  <span>Customize</span>
+                </button>
+                <button
+                  type="button"
+                  className="ol-btn"
                   onClick={() => {
                     const isFull = slim && !showSide;
                     if (isFull) {
                       setSlim(false);
                       setShowSide(true);
+                      updateWorkspace({ compactTopBar: false });
                     } else {
                       setSlim(true);
                       setShowSide(false);
+                      updateWorkspace({ compactTopBar: true });
                     }
                   }}
                   aria-pressed={slim && !showSide}
-                  title={slim && !showSide ? 'Show both sidebars' : 'Collapse both sidebars for full screen'}
+                  title={slim && !showSide ? 'Show sidebars and top bar' : 'Collapse sidebars and top bar for maximum chart view'}
                   style={{
                     padding: '0 10px',
                     fontSize: 11.5,
@@ -971,6 +1082,7 @@ export default function OptionsWorkbench() {
                 </button>
               </div>
             </div>
+            )}
 
             {error && (
               <div
@@ -1025,220 +1137,415 @@ export default function OptionsWorkbench() {
             {/* Main Studio Workspace */}
             <div className={`ol-work ${showSide ? '' : 'noside'}`}>
               <div className="ol-canvas-col">
-                {/* Combined Premium Panel (Primary) */}
-                <section className="ol-pnl" aria-label="Combined premium">
-                  <header className="ol-pnl-header">
-                    <h2>
-                      Combined premium
-                      <span>
-                        {ceStrike ?? '—'} CE + {peStrike ?? '—'} PE, {expiry} expiry
-                      </span>
-                    </h2>
+                {(() => {
+                  const hoverVal = workspace.syncCrosshair ? sharedHoverTime : undefined;
+                  const onHover = workspace.syncCrosshair ? setSharedHoverTime : undefined;
 
-                    <div className="ol-tools">
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          border: '1px solid rgba(255,255,255,0.1)',
-                          borderRadius: 6,
-                          overflow: 'hidden',
-                          height: 28,
-                        }}
-                      >
+                  const hasLegs =
+                    !focusCombined && (workspace.showCe || workspace.showPe) && workspace.layout !== 'focus';
+                  const topBarEst = workspace.compactTopBar ? 42 : 84;
+                  const availH = Math.max(420, viewportH - topBarEst);
+
+                  let primaryH = workspace.primaryHeight;
+                  let legH = workspace.legHeight;
+                  if (workspace.autoFit) {
+                    if (workspace.layout === 'focus' || focusCombined) {
+                      primaryH = Math.max(380, availH - 96);
+                      legH = Math.max(280, availH - 96);
+                    } else if (workspace.layout === 'quad') {
+                      const rows = hasLegs ? 2 : 1;
+                      const perRow = Math.max(230, Math.floor((availH - rows * 78) / rows));
+                      primaryH = perRow;
+                      legH = perRow;
+                    } else if (workspace.layout === 'stack') {
+                      primaryH = 380;
+                      legH = 260;
+                    } else {
+                      if (hasLegs) {
+                        primaryH = Math.max(300, Math.floor((availH - 135) * 0.62));
+                        legH = Math.max(175, Math.floor((availH - 135) * 0.34));
+                      } else {
+                        primaryH = Math.max(380, availH - 96);
+                      }
+                    }
+                  } else if (focusCombined) {
+                    primaryH = Math.max(540, workspace.primaryHeight);
+                  }
+
+                  const splitStyle: React.CSSProperties = {
+                    gridTemplateColumns: `${workspace.splitRatio}fr ${100 - workspace.splitRatio}fr`,
+                  };
+
+                  const combinedPanel = (
+                    <section key="comb" className="ol-pnl" aria-label="Combined premium">
+                      <header className="ol-pnl-header">
+                        <h2>
+                          Combined premium
+                          <span>
+                            {ceStrike ?? '—'} CE + {peStrike ?? '—'} PE, {expiry} expiry
+                          </span>
+                        </h2>
+
+                        <div className="ol-tools">
+                          <button
+                            type="button"
+                            className="ol-btn quiet"
+                            style={{
+                              height: 28,
+                              padding: '0 8px',
+                              fontSize: 11.5,
+                              color: workspace.showNifty ? '#9de2cf' : undefined,
+                              borderColor: workspace.showNifty ? 'rgba(82, 182, 156, 0.35)' : undefined,
+                              background: workspace.showNifty ? 'rgba(82, 182, 156, 0.14)' : undefined,
+                            }}
+                            aria-pressed={workspace.showNifty}
+                            onClick={() => updateWorkspace({ showNifty: !workspace.showNifty })}
+                            title={
+                              workspace.showNifty
+                                ? 'Hide parallel NIFTY 50 chart'
+                                : 'Show NIFTY 50 chart parallel to Combined chart'
+                            }
+                          >
+                            <Columns2 size={13} strokeWidth={1.6} />
+                            NIFTY
+                          </button>
+                          <span className="ol-tools-sep" />
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              borderRadius: 6,
+                              overflow: 'hidden',
+                              height: 28,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setRangeMode('day')}
+                              aria-pressed={rangeMode === 'day'}
+                              title="Show selected session day only"
+                              style={{
+                                padding: '0 8px',
+                                fontSize: 11,
+                                fontWeight: 500,
+                                background: rangeMode === 'day' ? 'rgba(82, 182, 156, 0.2)' : 'transparent',
+                                color: rangeMode === 'day' ? '#9de2cf' : '#8691a0',
+                                border: 'none',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              1 Day
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRangeMode('to_expiry')}
+                              aria-pressed={rangeMode === 'to_expiry'}
+                              title="Show full continuous chart from selected Session date through Expiry"
+                              style={{
+                                padding: '0 8px',
+                                fontSize: 11,
+                                fontWeight: 500,
+                                background: rangeMode === 'to_expiry' ? 'rgba(82, 182, 156, 0.2)' : 'transparent',
+                                color: rangeMode === 'to_expiry' ? '#9de2cf' : '#8691a0',
+                                border: 'none',
+                                borderLeft: '1px solid rgba(255,255,255,0.1)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              To Expiry
+                            </button>
+                          </div>
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              borderRadius: 6,
+                              overflow: 'hidden',
+                              height: 28,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setChartStyle('candles')}
+                              aria-pressed={chartStyle === 'candles'}
+                              style={{
+                                padding: '0 9px',
+                                fontSize: 11,
+                                fontWeight: 500,
+                                background: chartStyle === 'candles' ? 'rgba(214, 181, 116, 0.2)' : 'transparent',
+                                color: chartStyle === 'candles' ? '#f1dca8' : '#8691a0',
+                                border: 'none',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Candles
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setChartStyle('line')}
+                              aria-pressed={chartStyle === 'line'}
+                              style={{
+                                padding: '0 9px',
+                                fontSize: 11,
+                                fontWeight: 500,
+                                background: chartStyle === 'line' ? 'rgba(214, 181, 116, 0.2)' : 'transparent',
+                                color: chartStyle === 'line' ? '#f1dca8' : '#8691a0',
+                                border: 'none',
+                                borderLeft: '1px solid rgba(255,255,255,0.1)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Line
+                            </button>
+                          </div>
+                          <span className="ol-tools-sep" />
+                          <button
+                            type="button"
+                            className="ol-ico"
+                            aria-pressed={focusCombined}
+                            onClick={() => {
+                              const next = !focusCombined;
+                              setFocusCombined(next);
+                              if (next) setShowSide(false);
+                              else setShowSide(true);
+                            }}
+                            title="Expand primary row"
+                          >
+                            <Maximize2 size={14} strokeWidth={1.6} />
+                          </button>
+                          <span className="ol-tools-sep" />
+                          <button
+                            type="button"
+                            className="ol-btn quiet"
+                            style={{ height: 28, padding: '0 9px', fontSize: 12 }}
+                            aria-expanded={showSide}
+                            onClick={() => setShowSide((s) => !s)}
+                          >
+                            <SlidersHorizontal size={14} strokeWidth={1.6} />
+                            Indicators
+                          </button>
+                        </div>
+                      </header>
+
+                      {/* Calc / Sync Integrity Strip */}
+                      <div className="ol-calc">
+                        {(() => {
+                          const hoveredComb =
+                            sharedHoverTime !== null
+                              ? combinedCandles.find((c) => c.timestamp === sharedHoverTime)
+                              : combinedCandles[combinedCandles.length - 1];
+                          if (!hoveredComb) return null;
+                          const istStr = new Intl.DateTimeFormat('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: false,
+                          }).format(new Date(hoveredComb.timestamp * 1000));
+                          return (
+                            <span style={{ color: '#ece8df', fontWeight: 500 }}>
+                              {istStr} · <span style={{ color: '#6cc4cd' }}>CE {hoveredComb.ceClose.toFixed(2)}</span> +{' '}
+                              <span style={{ color: '#c99ade' }}>PE {hoveredComb.peClose.toFixed(2)}</span> ={' '}
+                              <span style={{ color: '#f1dca8' }}>{hoveredComb.close.toFixed(2)}</span>
+                            </span>
+                          );
+                        })()}
+                        {syncReport && (
+                          <span style={{ color: hasMismatch ? '#d9a857' : '#aeb7c2' }}>
+                            {syncReport.matchedCount} matched candles ({syncReport.syncRatio.toFixed(1)}%
+                            synced)
+                            {hasMismatch
+                              ? ` · ${syncReport.ceOnlyCount} CE-only, ${syncReport.peOnlyCount} PE-only dropped`
+                              : ''}
+                          </span>
+                        )}
+                        {loadingCandles && <span style={{ color: '#ece8df' }}>Updating…</span>}
                         <button
                           type="button"
-                          onClick={() => setRangeMode('day')}
-                          aria-pressed={rangeMode === 'day'}
-                          title="Show selected session day only"
-                          style={{
-                            padding: '0 8px',
-                            fontSize: 11,
-                            fontWeight: 500,
-                            background: rangeMode === 'day' ? 'rgba(82, 182, 156, 0.2)' : 'transparent',
-                            color: rangeMode === 'day' ? '#9de2cf' : '#8691a0',
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
+                          className="ol-link"
+                          onClick={() => setView('settings')}
                         >
-                          1 Day
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRangeMode('to_expiry')}
-                          aria-pressed={rangeMode === 'to_expiry'}
-                          title="Show full continuous chart from selected Session date through Expiry"
-                          style={{
-                            padding: '0 8px',
-                            fontSize: 11,
-                            fontWeight: 500,
-                            background: rangeMode === 'to_expiry' ? 'rgba(82, 182, 156, 0.2)' : 'transparent',
-                            color: rangeMode === 'to_expiry' ? '#9de2cf' : '#8691a0',
-                            border: 'none',
-                            borderLeft: '1px solid rgba(255,255,255,0.1)',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          To Expiry
+                          Change source
                         </button>
                       </div>
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          border: '1px solid rgba(255,255,255,0.1)',
-                          borderRadius: 6,
-                          overflow: 'hidden',
-                          height: 28,
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setChartStyle('candles')}
-                          aria-pressed={chartStyle === 'candles'}
-                          style={{
-                            padding: '0 9px',
-                            fontSize: 11,
-                            fontWeight: 500,
-                            background: chartStyle === 'candles' ? 'rgba(214, 181, 116, 0.2)' : 'transparent',
-                            color: chartStyle === 'candles' ? '#f1dca8' : '#8691a0',
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Candles
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setChartStyle('line')}
-                          aria-pressed={chartStyle === 'line'}
-                          style={{
-                            padding: '0 9px',
-                            fontSize: 11,
-                            fontWeight: 500,
-                            background: chartStyle === 'line' ? 'rgba(214, 181, 116, 0.2)' : 'transparent',
-                            color: chartStyle === 'line' ? '#f1dca8' : '#8691a0',
-                            border: 'none',
-                            borderLeft: '1px solid rgba(255,255,255,0.1)',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Line
-                        </button>
+
+                      <div style={{ position: 'relative' }}>
+                        {(loadingMeta || loadingCandles) && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              zIndex: 20,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 10,
+                              background: 'rgba(20, 24, 30, 0.78)',
+                              backdropFilter: 'blur(3px)',
+                              color: '#ece8df',
+                              fontSize: 13,
+                            }}
+                          >
+                            <RefreshCw size={20} className="animate-spin" style={{ color: '#d6b574' }} />
+                            <span>
+                              {loadingMeta
+                                ? 'Loading 3-year NIFTY options metadata from Supabase…'
+                                : `Loading ${underlying} ${ceRelStrike} CE + ${peRelStrike} PE candles…`}
+                            </span>
+                          </div>
+                        )}
+                        <OptionsChartSuite
+                          candles={combinedCandles}
+                          indicators={combIndicators}
+                          height={primaryH}
+                          showHeader={false}
+                          chartStyle={chartStyle}
+                          externalHoveredTime={hoverVal}
+                          onHoverTime={onHover}
+                        />
                       </div>
-                      <span className="ol-tools-sep" />
-                      <button
-                        type="button"
-                        className="ol-ico"
-                        aria-pressed={focusCombined}
-                        onClick={() => {
-                          const next = !focusCombined;
-                          setFocusCombined(next);
-                          if (next) setShowSide(false);
-                          else setShowSide(true);
-                        }}
-                        title="Expand combined chart"
-                      >
-                        <Maximize2 size={14} strokeWidth={1.6} />
-                      </button>
-                      <span className="ol-tools-sep" />
-                      <button
-                        type="button"
-                        className="ol-btn quiet"
-                        style={{ height: 28, padding: '0 9px', fontSize: 12 }}
-                        aria-expanded={showSide}
-                        onClick={() => setShowSide((s) => !s)}
-                      >
-                        <SlidersHorizontal size={14} strokeWidth={1.6} />
-                        Indicators
-                      </button>
-                    </div>
-                  </header>
+                    </section>
+                  );
 
-                  {/* Calc / Sync Integrity Strip */}
-                  <div className="ol-calc">
-                    {(() => {
-                      const hoveredComb =
-                        sharedHoverTime !== null
-                          ? combinedCandles.find((c) => c.timestamp === sharedHoverTime)
-                          : combinedCandles[combinedCandles.length - 1];
-                      if (!hoveredComb) return null;
-                      const istStr = new Intl.DateTimeFormat('en-IN', {
-                        timeZone: 'Asia/Kolkata',
-                        day: '2-digit',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false,
-                      }).format(new Date(hoveredComb.timestamp * 1000));
-                      return (
-                        <span style={{ color: '#ece8df', fontWeight: 500 }}>
-                          {istStr} · <span style={{ color: '#6cc4cd' }}>CE {hoveredComb.ceClose.toFixed(2)}</span> +{' '}
-                          <span style={{ color: '#c99ade' }}>PE {hoveredComb.peClose.toFixed(2)}</span> ={' '}
-                          <span style={{ color: '#f1dca8' }}>{hoveredComb.close.toFixed(2)}</span>
-                        </span>
-                      );
-                    })()}
-                    {syncReport && (
-                      <span style={{ color: hasMismatch ? '#d9a857' : '#aeb7c2' }}>
-                        {syncReport.matchedCount} matched candles ({syncReport.syncRatio.toFixed(1)}%
-                        synced)
-                        {hasMismatch
-                          ? ` · ${syncReport.ceOnlyCount} CE-only, ${syncReport.peOnlyCount} PE-only dropped`
-                          : ''}
-                      </span>
-                    )}
-                    <span>OHLC = exact timestamp sum (CE + PE)</span>
-                    {loadingCandles && <span style={{ color: '#ece8df' }}>Updating…</span>}
-                    <button
-                      type="button"
-                      className="ol-link"
-                      onClick={() => setView('settings')}
-                    >
-                      Change source
-                    </button>
-                  </div>
+                  const niftyPanel = (
+                    <section key="nifty" className="ol-pnl" aria-label="NIFTY 50 spot chart">
+                      <header className="ol-pnl-header">
+                        <h2>
+                          NIFTY 50
+                          <span>
+                            Spot · {timeframe}
+                            {rangeMode === 'to_expiry' && selectedDate !== 'ALL' && expiry
+                              ? ` · ${selectedDate} → ${expiry}`
+                              : selectedDate !== 'ALL'
+                                ? ` · ${selectedDate}`
+                                : ''}
+                          </span>
+                        </h2>
 
-                  <div style={{ position: 'relative' }}>
-                    {(loadingMeta || loadingCandles) && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          zIndex: 20,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 10,
-                          background: 'rgba(20, 24, 30, 0.78)',
-                          backdropFilter: 'blur(3px)',
-                          color: '#ece8df',
-                          fontSize: 13,
-                        }}
-                      >
-                        <RefreshCw size={20} className="animate-spin" style={{ color: '#d6b574' }} />
-                        <span>
-                          {loadingMeta
-                            ? 'Loading 3-year NIFTY options metadata from Supabase…'
-                            : `Loading ${underlying} ${ceRelStrike} CE + ${peRelStrike} PE candles…`}
-                        </span>
+                        <div className="ol-tools">
+                          <button
+                            type="button"
+                            className="ol-ico"
+                            onClick={() =>
+                              updateWorkspace(
+                                workspace.layout === 'focus'
+                                  ? { focusTarget: 'comb' }
+                                  : { showNifty: false }
+                              )
+                            }
+                            title="Hide NIFTY 50 chart"
+                            aria-label="Hide NIFTY 50 chart"
+                          >
+                            <X size={14} strokeWidth={1.6} />
+                          </button>
+                        </div>
+                      </header>
+
+                      <div className="ol-calc">
+                        {(() => {
+                          const firstBar = niftyCandles[0];
+                          const activeBar =
+                            sharedHoverTime !== null
+                              ? niftyCandles.find((c) => c.timestamp === sharedHoverTime) ||
+                                niftyCandles[niftyCandles.length - 1]
+                              : niftyCandles[niftyCandles.length - 1];
+                          if (!activeBar || !firstBar) {
+                            return (
+                              <span style={{ color: '#8691a0' }}>
+                                {loadingCandles
+                                  ? 'Loading NIFTY 50 spot candles…'
+                                  : 'No NIFTY 50 spot data for this session'}
+                              </span>
+                            );
+                          }
+                          const istStr = new Intl.DateTimeFormat('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: false,
+                          }).format(new Date(activeBar.timestamp * 1000));
+                          const diff = activeBar.close - firstBar.open;
+                          const pct = firstBar.open > 0 ? (diff / firstBar.open) * 100 : 0;
+                          const up = diff >= 0;
+                          return (
+                            <>
+                              <span style={{ color: '#ece8df', fontWeight: 500 }}>
+                                {istStr} · Spot{' '}
+                                <span style={{ color: '#f1dca8' }}>{activeBar.close.toFixed(2)}</span>
+                              </span>
+                              <span style={{ color: up ? '#52b69c' : '#dc7472', fontWeight: 500 }}>
+                                {up ? '+' : ''}
+                                {diff.toFixed(2)} ({up ? '+' : ''}
+                                {pct.toFixed(2)}%)
+                              </span>
+                              <span>
+                                O {activeBar.open.toFixed(1)} · H {activeBar.high.toFixed(1)} · L{' '}
+                                {activeBar.low.toFixed(1)}
+                              </span>
+                            </>
+                          );
+                        })()}
+                        {loadingCandles && <span style={{ color: '#ece8df' }}>Updating…</span>}
                       </div>
-                    )}
-                    <OptionsChartSuite
-                      candles={combinedCandles}
-                      indicators={combIndicators}
-                      height={focusCombined ? 540 : 410}
-                      showHeader={false}
-                      chartStyle={chartStyle}
-                      externalHoveredTime={sharedHoverTime}
-                      onHoverTime={setSharedHoverTime}
-                    />
-                  </div>
-                </section>
 
-                {/* Individual CE & PE Leg Panels Below */}
-                {!focusCombined && (
-                  <div className="ol-legs">
-                    <section className="ol-pnl">
+                      <div style={{ position: 'relative' }}>
+                        {(loadingMeta || loadingCandles) && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              zIndex: 20,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 10,
+                              background: 'rgba(20, 24, 30, 0.78)',
+                              backdropFilter: 'blur(3px)',
+                              color: '#ece8df',
+                              fontSize: 13,
+                            }}
+                          >
+                            <RefreshCw size={20} className="animate-spin" style={{ color: '#52b69c' }} />
+                            <span>Loading NIFTY 50 spot candles…</span>
+                          </div>
+                        )}
+                        {!loadingMeta && !loadingCandles && niftyCandles.length === 0 ? (
+                          <div
+                            style={{
+                              height: primaryH,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#8691a0',
+                              fontSize: 13,
+                              background: '#14181e',
+                            }}
+                          >
+                            NIFTY 50 spot candles unavailable (requires Upstox token &amp; valid session date).
+                          </div>
+                        ) : (
+                          <OptionsChartSuite
+                            candles={niftyCandles}
+                            indicators={[]}
+                            height={primaryH}
+                            showVolume={false}
+                            showHeader={false}
+                            chartStyle={chartStyle}
+                            externalHoveredTime={hoverVal}
+                            onHoverTime={onHover}
+                          />
+                        )}
+                      </div>
+                    </section>
+                  );
+
+                  const cePanel = (
+                    <section key="ce" className="ol-pnl">
                       <header className="ol-pnl-header" style={{ height: 36 }}>
                         <button
                           type="button"
@@ -1272,18 +1579,20 @@ export default function OptionsWorkbench() {
                         <OptionsChartSuite
                           candles={ceCandles}
                           indicators={ceIndicators}
-                          height={210}
-                          compact
+                          height={legH}
+                          compact={workspace.layout === 'parallel'}
                           showVolume={false}
                           showHeader={false}
                           chartStyle={chartStyle}
-                          externalHoveredTime={sharedHoverTime}
-                          onHoverTime={setSharedHoverTime}
+                          externalHoveredTime={hoverVal}
+                          onHoverTime={onHover}
                         />
                       )}
                     </section>
+                  );
 
-                    <section className="ol-pnl">
+                  const pePanel = (
+                    <section key="pe" className="ol-pnl">
                       <header className="ol-pnl-header" style={{ height: 36 }}>
                         <button
                           type="button"
@@ -1317,18 +1626,73 @@ export default function OptionsWorkbench() {
                         <OptionsChartSuite
                           candles={peCandles}
                           indicators={peIndicators}
-                          height={210}
-                          compact
+                          height={legH}
+                          compact={workspace.layout === 'parallel'}
                           showVolume={false}
                           showHeader={false}
                           chartStyle={chartStyle}
-                          externalHoveredTime={sharedHoverTime}
-                          onHoverTime={setSharedHoverTime}
+                          externalHoveredTime={hoverVal}
+                          onHoverTime={onHover}
                         />
                       )}
                     </section>
-                  </div>
-                )}
+                  );
+
+                  if (workspace.layout === 'focus') {
+                    if (workspace.focusTarget === 'nifty') return niftyPanel;
+                    if (workspace.focusTarget === 'ce') return cePanel;
+                    if (workspace.focusTarget === 'pe') return pePanel;
+                    return combinedPanel;
+                  }
+
+                  const primaryPanels = workspace.swapPrimary
+                    ? [workspace.showNifty ? niftyPanel : null, workspace.showCombined ? combinedPanel : null]
+                    : [workspace.showCombined ? combinedPanel : null, workspace.showNifty ? niftyPanel : null];
+                  const activePrimary = primaryPanels.filter(Boolean);
+                  const activeLegs = [
+                    !focusCombined && workspace.showCe ? cePanel : null,
+                    !focusCombined && workspace.showPe ? pePanel : null,
+                  ].filter(Boolean);
+
+                  if (workspace.layout === 'quad') {
+                    const allPanels = [...activePrimary, ...activeLegs];
+                    return (
+                      <div className="ol-quad-grid" style={splitStyle}>
+                        {allPanels}
+                      </div>
+                    );
+                  }
+
+                  if (workspace.layout === 'stack') {
+                    return (
+                      <div className="ol-stack-col">
+                        {activePrimary}
+                        {activeLegs}
+                      </div>
+                    );
+                  }
+
+                  // Default: parallel
+                  return (
+                    <>
+                      {activePrimary.length > 0 && (
+                        <div
+                          className={activePrimary.length === 2 ? 'ol-primary-split' : undefined}
+                          style={activePrimary.length === 2 ? splitStyle : undefined}
+                        >
+                          {activePrimary}
+                        </div>
+                      )}
+                      {activeLegs.length > 0 && (
+                        <div
+                          className={activeLegs.length === 2 ? 'ol-legs' : undefined}
+                        >
+                          {activeLegs}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Right Indicator Panel */}
@@ -1336,6 +1700,26 @@ export default function OptionsWorkbench() {
                 <IndicatorPanel indicators={indicators} onChange={setIndicators} />
               )}
             </div>
+
+            {/* Slide-over Customizable Workspace Drawer */}
+            {showCustomizer && (
+              <div
+                className="ol-ws-backdrop"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setShowCustomizer(false);
+                }}
+              >
+                <WorkspaceCustomizer
+                  config={workspace}
+                  slim={slim}
+                  showSide={showSide}
+                  onChange={setWorkspace}
+                  onToggleSlim={() => setSlim((s) => !s)}
+                  onToggleSide={() => setShowSide((s) => !s)}
+                  onClose={() => setShowCustomizer(false)}
+                />
+              </div>
+            )}
           </section>
         ) : view === 'overview' ? (
           /* ===================== OVERVIEW ===================== */

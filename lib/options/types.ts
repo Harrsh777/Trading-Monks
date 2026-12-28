@@ -272,6 +272,7 @@ export interface OptionsCombinedResponse {
   combined: CombinedOHLCBar[];
   ceCandles: OHLCBar[];
   peCandles: OHLCBar[];
+  niftyCandles?: OHLCBar[];
   syncReport: SyncReport;
   error?: string;
 }

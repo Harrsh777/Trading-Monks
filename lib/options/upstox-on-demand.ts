@@ -326,3 +326,68 @@ export async function fetchUpstoxOptionOnDemand(params: {
 
   return { bars, source: 'upstox_live', latencyMs: Date.now() - startMs };
 }
+
+/**
+ * Fetches NIFTY 50 spot intraday candles from Upstox for parallel display
+ * beside the Combined Option chart. Uses the same hot cache TTL and date range.
+ */
+export async function fetchUpstoxNiftyIntraday(params: {
+  timeframe: Timeframe;
+  date: string; // YYYY-MM-DD range start
+  toDate?: string; // optional range end (defaults to date)
+}): Promise<{ bars: ExtendedOHLCBar[]; source: 'hot_cache' | 'upstox_live'; latencyMs: number }> {
+  const startMs = Date.now();
+  const token = getUpstoxToken();
+  if (!token) {
+    throw new Error('UPSTOX_ACCESS_TOKEN not configured');
+  }
+
+  const effectiveToDate =
+    params.toDate && params.toDate >= params.date ? params.toDate : params.date;
+  const cacheKey = `NIFTY_SPOT|${params.timeframe}|${params.date}|${effectiveToDate}`;
+  const hot = hotCandleCache.get(cacheKey);
+  if (hot && Date.now() - hot.ts < HOT_TTL_MS) {
+    return { bars: hot.bars, source: 'hot_cache', latencyMs: Date.now() - startMs };
+  }
+
+  const interval = toUpstoxInterval(params.timeframe);
+  const res = await fetch(
+    `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(NIFTY_KEY)}/${interval}/${effectiveToDate}/${params.date}`,
+    {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(12000),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Upstox NIFTY spot HTTP ${res.status}`);
+  }
+
+  const json = (await res.json()) as {
+    data?: { candles?: [string, number, number, number, number, number?, number?][] };
+  };
+  const raw = json?.data?.candles || [];
+
+  const bars: ExtendedOHLCBar[] = raw
+    .map((bar) => {
+      const ts = Math.floor(Date.parse(bar[0]) / 1000);
+      const tradeDate = new Date((ts + 19800) * 1000).toISOString().slice(0, 10);
+      return {
+        timestamp: ts,
+        open: Number(bar[1]),
+        high: Number(bar[2]),
+        low: Number(bar[3]),
+        close: Number(bar[4]),
+        volume: Math.round(Number(bar[5] ?? 0)),
+        oi: Math.round(Number(bar[6] ?? 0)),
+        iv: null,
+        spot: Number(bar[4]),
+        tradeDate,
+      };
+    })
+    .filter((b) => b.tradeDate >= params.date && b.tradeDate <= effectiveToDate)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  hotCandleCache.set(cacheKey, { ts: Date.now(), bars });
+  return { bars, source: 'upstox_live', latencyMs: Date.now() - startMs };
+}

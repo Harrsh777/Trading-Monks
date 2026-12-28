@@ -7,6 +7,7 @@ import {
   isSupabaseOptionsConfigured,
 } from '@/lib/options/supabase-db';
 import {
+  fetchUpstoxNiftyIntraday,
   fetchUpstoxOptionOnDemand,
   getUpstoxNiftySpotClose,
   isUpstoxOnDemandConfigured,
@@ -85,6 +86,17 @@ export async function GET(request: Request) {
       const rangeStart = fromDate || normalizedDate;
       const rangeEnd = toDate || normalizedDate;
 
+      const niftyPromise =
+        isUpstoxOnDemandConfigured() && rangeStart && rangeEnd && underlying === 'NIFTY'
+          ? fetchUpstoxNiftyIntraday({
+              timeframe,
+              date: rangeStart,
+              toDate: rangeEnd,
+            })
+              .then((r) => r.bars)
+              .catch(() => [])
+          : Promise.resolve([]);
+
       if (
         isUpstoxOnDemandConfigured() &&
         rangeStart &&
@@ -144,9 +156,11 @@ export async function GET(request: Request) {
         }
       }
 
+      const niftyCandles = await niftyPromise;
       const { candles: combined, syncReport } = combineOptionCandles(ceCandles, peCandles);
       const lastCe = ceCandles[ceCandles.length - 1];
       const lastPe = peCandles[peCandles.length - 1];
+      const lastNifty = niftyCandles[niftyCandles.length - 1];
 
       let availableStrikes: number[] | undefined;
       if (combined.length === 0 && normalizedDate) {
@@ -174,12 +188,13 @@ export async function GET(request: Request) {
         date: normalizedDate,
         fromDate,
         toDate,
-        spotLatest: lastCe?.spot ?? lastPe?.spot ?? spotLatest ?? null,
+        spotLatest: lastNifty?.close ?? lastCe?.spot ?? lastPe?.spot ?? spotLatest ?? null,
         ceIvLatest: lastCe?.iv ?? null,
         peIvLatest: lastPe?.iv ?? null,
         combined,
         ceCandles,
         peCandles,
+        niftyCandles,
         syncReport,
         availableStrikes,
         liveError,
