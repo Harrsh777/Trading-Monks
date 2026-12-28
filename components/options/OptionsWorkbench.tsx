@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Database,
   LayoutDashboard,
@@ -323,6 +324,7 @@ export default function OptionsWorkbench() {
         setSyncReport(data.syncReport || null);
         setActiveDataSource(String(data.dataSource || ''));
         setAvailableStrikesForDate(Array.isArray(data.availableStrikes) ? data.availableStrikes : []);
+        if (data.liveError) setError(`Upstox: ${data.liveError}`);
         if (typeof data.ceStrike === 'number' && data.ceStrike > 0) {
           setCeStrike(data.ceStrike);
           if (strikeMode === 'relative') setCeExactInput(String(data.ceStrike));
@@ -670,20 +672,66 @@ export default function OptionsWorkbench() {
                 </select>
               </label>
 
-              <div className="ol-field" style={{ width: 158 }}>
+              <div className="ol-field" style={{ width: 'auto' }}>
                 <span>Session</span>
-                <SessionCalendarPicker
-                  value={selectedDate}
-                  dates={meta?.dates || []}
-                  expiryDates={meta?.expiryDates || meta?.expiries || []}
-                  onChange={(nextDate) => {
-                    setSelectedDate(nextDate);
-                    if (nextDate !== 'ALL' && meta?.expiries?.length) {
-                      const nearest = meta.expiries.find((exp) => exp >= nextDate);
-                      if (nearest) setExpiry(nearest);
-                    }
-                  }}
-                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="ol-step"
+                    style={{ height: 32, width: 28, borderRadius: 6, border: '1px solid #2b3340' }}
+                    title="Previous trading day"
+                    aria-label="Previous trading day"
+                    onClick={() => {
+                      const dates = meta?.dates || [];
+                      if (dates.length === 0) return;
+                      const idx = selectedDate === 'ALL' ? dates.length : dates.indexOf(selectedDate);
+                      const prevIdx = idx <= 0 ? 0 : idx - 1;
+                      const nextDate = dates[prevIdx];
+                      setSelectedDate(nextDate);
+                      if (meta?.expiries?.length) {
+                        const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                        if (nearest) setExpiry(nearest);
+                      }
+                    }}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <div style={{ width: 150 }}>
+                    <SessionCalendarPicker
+                      value={selectedDate}
+                      dates={meta?.dates || []}
+                      expiryDates={meta?.expiryDates || meta?.expiries || []}
+                      onChange={(nextDate) => {
+                        setSelectedDate(nextDate);
+                        if (nextDate !== 'ALL' && meta?.expiries?.length) {
+                          const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                          if (nearest) setExpiry(nearest);
+                        }
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="ol-step"
+                    style={{ height: 32, width: 28, borderRadius: 6, border: '1px solid #2b3340' }}
+                    title="Next trading day"
+                    aria-label="Next trading day"
+                    onClick={() => {
+                      const dates = meta?.dates || [];
+                      if (dates.length === 0) return;
+                      const idx = selectedDate === 'ALL' ? dates.length - 1 : dates.indexOf(selectedDate);
+                      const nextIdx = idx === -1 ? dates.length - 1 : Math.min(dates.length - 1, idx + 1);
+                      const nextDate = dates[nextIdx];
+                      setSelectedDate(nextDate);
+                      if (meta?.expiries?.length) {
+                        const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                        if (nearest) setExpiry(nearest);
+                      }
+                    }}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
               </div>
 
               <label className="ol-field" style={{ width: 138 }}>
@@ -1373,20 +1421,66 @@ export default function OptionsWorkbench() {
                 </select>
               </label>
 
-              <div className="ol-field" style={{ width: 158 }}>
+              <div className="ol-field" style={{ width: 'auto' }}>
                 <span>Session</span>
-                <SessionCalendarPicker
-                  value={selectedDate}
-                  dates={meta?.dates || []}
-                  expiryDates={meta?.expiryDates || meta?.expiries || []}
-                  onChange={(nextDate) => {
-                    setSelectedDate(nextDate);
-                    if (nextDate !== 'ALL' && meta?.expiries?.length) {
-                      const nearest = meta.expiries.find((exp) => exp >= nextDate);
-                      if (nearest) setExpiry(nearest);
-                    }
-                  }}
-                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="ol-step"
+                    style={{ height: 32, width: 28, borderRadius: 6, border: '1px solid #2b3340' }}
+                    title="Previous trading day"
+                    aria-label="Previous trading day"
+                    onClick={() => {
+                      const dates = meta?.dates || [];
+                      if (dates.length === 0) return;
+                      const idx = selectedDate === 'ALL' ? dates.length : dates.indexOf(selectedDate);
+                      const prevIdx = idx <= 0 ? 0 : idx - 1;
+                      const nextDate = dates[prevIdx];
+                      setSelectedDate(nextDate);
+                      if (meta?.expiries?.length) {
+                        const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                        if (nearest) setExpiry(nearest);
+                      }
+                    }}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <div style={{ width: 150 }}>
+                    <SessionCalendarPicker
+                      value={selectedDate}
+                      dates={meta?.dates || []}
+                      expiryDates={meta?.expiryDates || meta?.expiries || []}
+                      onChange={(nextDate) => {
+                        setSelectedDate(nextDate);
+                        if (nextDate !== 'ALL' && meta?.expiries?.length) {
+                          const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                          if (nearest) setExpiry(nearest);
+                        }
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="ol-step"
+                    style={{ height: 32, width: 28, borderRadius: 6, border: '1px solid #2b3340' }}
+                    title="Next trading day"
+                    aria-label="Next trading day"
+                    onClick={() => {
+                      const dates = meta?.dates || [];
+                      if (dates.length === 0) return;
+                      const idx = selectedDate === 'ALL' ? dates.length - 1 : dates.indexOf(selectedDate);
+                      const nextIdx = idx === -1 ? dates.length - 1 : Math.min(dates.length - 1, idx + 1);
+                      const nextDate = dates[nextIdx];
+                      setSelectedDate(nextDate);
+                      if (meta?.expiries?.length) {
+                        const nearest = meta.expiries.find((exp) => exp >= nextDate);
+                        if (nearest) setExpiry(nearest);
+                      }
+                    }}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
               </div>
 
               <div className="ol-field">

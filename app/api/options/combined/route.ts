@@ -76,6 +76,7 @@ export async function GET(request: Request) {
       // On-Demand Upstox Fetch + Non-Blocking Cache:
       // Works for BOTH Exact numeric strikes AND ATM±N relative strikes (resolves ATM via NIFTY spot close!)
       let fetchedLiveFromUpstox = false;
+      let liveError: string | null = null;
       let resolvedCeNum = ceNum;
       let resolvedPeNum = peNum;
       let spotLatest: number | null = null;
@@ -108,7 +109,10 @@ export async function GET(request: Request) {
                 optionType: 'CE',
                 timeframe,
                 date: normalizedDate,
-              }).catch(() => null)
+              }).catch((e) => {
+                liveError = e instanceof Error ? e.message : String(e);
+                return null;
+              })
             : Promise.resolve(null),
           peCandles.length === 0 && resolvedPeNum !== undefined
             ? fetchUpstoxOptionOnDemand({
@@ -117,7 +121,10 @@ export async function GET(request: Request) {
                 optionType: 'PE',
                 timeframe,
                 date: normalizedDate,
-              }).catch(() => null)
+              }).catch((e) => {
+                if (!liveError) liveError = e instanceof Error ? e.message : String(e);
+                return null;
+              })
             : Promise.resolve(null),
         ]);
         if (ceLive && ceLive.bars.length > 0) {
@@ -168,6 +175,7 @@ export async function GET(request: Request) {
         peCandles,
         syncReport,
         availableStrikes,
+        liveError,
       });
     }
 
