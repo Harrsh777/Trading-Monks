@@ -155,6 +155,7 @@ export default function OptionsWorkbench() {
   const [peExactInput, setPeExactInput] = useState<string>('25000');
   const [availableStrikesForDate, setAvailableStrikesForDate] = useState<number[]>([]);
   const [chartStyle, setChartStyle] = useState<'candles' | 'line'>('candles');
+  const [rangeMode, setRangeMode] = useState<'day' | 'to_expiry'>('day');
   const [sharedHoverTime, setSharedHoverTime] = useState<number | null>(null);
   const [activeDataSource, setActiveDataSource] = useState<string>('');
   const fetchSeqRef = React.useRef(0);
@@ -279,13 +280,19 @@ export default function OptionsWorkbench() {
 
   const fetchCombined = useCallback(async () => {
     if (isSupabaseMode) {
+      const useExpiryRange =
+        rangeMode === 'to_expiry' && selectedDate !== 'ALL' && Boolean(expiry) && expiry >= selectedDate;
       const qs = new URLSearchParams({
         underlying,
         timeframe,
-        date: selectedDate,
+        date: useExpiryRange ? 'ALL' : selectedDate,
         warmupBars: '100',
       });
       if (expiry) qs.set('expiry', expiry);
+      if (useExpiryRange) {
+        qs.set('from', selectedDate);
+        qs.set('to', expiry);
+      }
 
       if (strikeMode === 'exact') {
         const ceVal = Number(ceExactInput);
@@ -376,7 +383,7 @@ export default function OptionsWorkbench() {
     } finally {
       setLoadingCandles(false);
     }
-  }, [isSupabaseMode, strikeMode, ceExactInput, peExactInput, ceRelStrike, peRelStrike, underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
+  }, [isSupabaseMode, rangeMode, strikeMode, ceExactInput, peExactInput, ceRelStrike, peRelStrike, underlying, expiry, ceStrike, peStrike, timeframe, selectedDate]);
 
   useEffect(() => {
     fetchCombined();
@@ -1029,6 +1036,51 @@ export default function OptionsWorkbench() {
                     </h2>
 
                     <div className="ol-tools">
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          border: '1px solid rgba(255,255,255,0.1)',
+                          borderRadius: 6,
+                          overflow: 'hidden',
+                          height: 28,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setRangeMode('day')}
+                          aria-pressed={rangeMode === 'day'}
+                          title="Show selected session day only"
+                          style={{
+                            padding: '0 8px',
+                            fontSize: 11,
+                            fontWeight: 500,
+                            background: rangeMode === 'day' ? 'rgba(82, 182, 156, 0.2)' : 'transparent',
+                            color: rangeMode === 'day' ? '#9de2cf' : '#8691a0',
+                            border: 'none',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          1 Day
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRangeMode('to_expiry')}
+                          aria-pressed={rangeMode === 'to_expiry'}
+                          title="Show full continuous chart from selected Session date through Expiry"
+                          style={{
+                            padding: '0 8px',
+                            fontSize: 11,
+                            fontWeight: 500,
+                            background: rangeMode === 'to_expiry' ? 'rgba(82, 182, 156, 0.2)' : 'transparent',
+                            color: rangeMode === 'to_expiry' ? '#9de2cf' : '#8691a0',
+                            border: 'none',
+                            borderLeft: '1px solid rgba(255,255,255,0.1)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          To Expiry
+                        </button>
+                      </div>
                       <div
                         style={{
                           display: 'inline-flex',

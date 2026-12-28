@@ -74,22 +74,27 @@ export async function GET(request: Request) {
         : [[], []];
 
       // On-Demand Upstox Fetch + Non-Blocking Cache:
-      // Works for BOTH Exact numeric strikes AND ATM±N relative strikes (resolves ATM via NIFTY spot close!)
+      // Works for BOTH Exact numeric strikes AND ATM±N relative strikes, AND supports
+      // single-day OR full Session->Expiry multi-day range (fromDate..toDate) in 1 single API call!
       let fetchedLiveFromUpstox = false;
       let liveError: string | null = null;
       let resolvedCeNum = ceNum;
       let resolvedPeNum = peNum;
       let spotLatest: number | null = null;
 
+      const rangeStart = fromDate || normalizedDate;
+      const rangeEnd = toDate || normalizedDate;
+
       if (
         isUpstoxOnDemandConfigured() &&
-        normalizedDate &&
+        rangeStart &&
+        rangeEnd &&
         expiryDate &&
-        expiryDate >= normalizedDate &&
+        expiryDate >= rangeStart &&
         (ceCandles.length === 0 || peCandles.length === 0)
       ) {
         if (resolvedCeNum === undefined || resolvedPeNum === undefined) {
-          const spot = await getUpstoxNiftySpotClose(normalizedDate).catch(() => null);
+          const spot = await getUpstoxNiftySpotClose(rangeStart).catch(() => null);
           if (spot && spot > 0) {
             spotLatest = spot;
             if (resolvedCeNum === undefined) {
@@ -108,7 +113,8 @@ export async function GET(request: Request) {
                 strikePrice: resolvedCeNum,
                 optionType: 'CE',
                 timeframe,
-                date: normalizedDate,
+                date: rangeStart,
+                toDate: rangeEnd,
               }).catch((e) => {
                 liveError = e instanceof Error ? e.message : String(e);
                 return null;
@@ -120,7 +126,8 @@ export async function GET(request: Request) {
                 strikePrice: resolvedPeNum,
                 optionType: 'PE',
                 timeframe,
-                date: normalizedDate,
+                date: rangeStart,
+                toDate: rangeEnd,
               }).catch((e) => {
                 if (!liveError) liveError = e instanceof Error ? e.message : String(e);
                 return null;

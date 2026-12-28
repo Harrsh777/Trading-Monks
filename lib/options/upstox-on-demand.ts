@@ -219,20 +219,23 @@ async function saveToSupabaseCacheBestEffort(
   }));
 
   try {
-    await fetch(
-      `${url}/rest/v1/tm_options_ohlc?on_conflict=underlying,expiry_flag,expiry_code,relative_strike,option_type,timeframe,ts`,
-      {
-        method: 'POST',
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal',
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(8000),
-      }
-    );
+    const chunkSize = 500;
+    for (let i = 0; i < payload.length; i += chunkSize) {
+      await fetch(
+        `${url}/rest/v1/tm_options_ohlc?on_conflict=underlying,expiry_flag,expiry_code,relative_strike,option_type,timeframe,ts`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal',
+          },
+          body: JSON.stringify(payload.slice(i, i + chunkSize)),
+          signal: AbortSignal.timeout(8000),
+        }
+      );
+    }
   } catch {
     // Non-fatal: DB cache write failure (e.g. disk full) never breaks chart display
   }
@@ -243,7 +246,8 @@ export async function fetchUpstoxOptionOnDemand(params: {
   strikePrice: number;
   optionType: OptionType;
   timeframe: Timeframe;
-  date: string; // YYYY-MM-DD session date to return
+  date: string; // YYYY-MM-DD session date (range start)
+  toDate?: string; // optional range end (e.g. expiryDate for full bi-weekly view!)
 }): Promise<{ bars: ExtendedOHLCBar[]; source: 'hot_cache' | 'upstox_live'; latencyMs: number }> {
   const startMs = Date.now();
   const token = getUpstoxToken();
@@ -251,7 +255,9 @@ export async function fetchUpstoxOptionOnDemand(params: {
     throw new Error('UPSTOX_ACCESS_TOKEN not configured');
   }
 
-  const cacheKey = `${params.expiryDate}|${params.strikePrice}|${params.optionType}|${params.timeframe}|${params.date}`;
+  const effectiveToDate =
+    params.toDate && params.toDate >= params.date ? params.toDate : params.date;
+  const cacheKey = `${params.expiryDate}|${params.strikePrice}|${params.optionType}|${params.timeframe}|${params.date}|${effectiveToDate}`;
   const hot = hotCandleCache.get(cacheKey);
   if (hot && Date.now() - hot.ts < HOT_TTL_MS) {
     return { bars: hot.bars, source: 'hot_cache', latencyMs: Date.now() - startMs };
@@ -264,9 +270,9 @@ export async function fetchUpstoxOptionOnDemand(params: {
   }
 
   const interval = toUpstoxInterval(params.timeframe);
-  // Fetch the requested session date directly (plus 1 day buffer for clean timezone bounds)
-  const fromDate = addDays(params.date, -1);
-  const toDate = params.date;
+  // 1 single Upstox API call returns the entire range [date..effectiveToDate]!
+  const fromDate = params.date;
+  const toDate = effectiveToDate;
 
   const res = await fetch(
     `https://api.upstox.com/v2/expired-instruments/historical-candle/${encodeURIComponent(instrumentKey)}/${interval}/${toDate}/${fromDate}`,
@@ -304,7 +310,7 @@ export async function fetchUpstoxOptionOnDemand(params: {
         isExpiryDay: tradeDate === params.expiryDate,
       };
     })
-    .filter((b) => b.tradeDate === params.date)
+    .filter((b) => b.tradeDate >= params.date && b.tradeDate <= effectiveToDate)
     .sort((a, b) => a.timestamp - b.timestamp);
 
   hotCandleCache.set(cacheKey, { ts: Date.now(), bars });
