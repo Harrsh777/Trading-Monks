@@ -242,9 +242,10 @@ export default function WorkspaceCustomizer({
                 className={`ol-ws-chip ${config.showNifty ? 'on' : ''}`}
                 aria-pressed={config.showNifty}
                 onClick={() => update({ showNifty: !config.showNifty })}
+                title={config.showNifty ? 'Click to hide NIFTY 50 spot chart' : 'Click to show NIFTY 50 spot chart'}
               >
-                <span className="ol-ws-dot" style={{ background: '#52b69c' }} />
-                NIFTY 50
+                <span className="ol-ws-dot" style={{ background: config.showNifty ? '#52b69c' : '#4a5767' }} />
+                <span>NIFTY 50 spot</span>
               </button>
               <button
                 type="button"
@@ -363,18 +364,10 @@ export default function WorkspaceCustomizer({
             <label className="ol-check">
               <input
                 type="checkbox"
-                checked={slim}
-                onChange={onToggleSlim}
-              />
-              <span>Collapse left navigation rail</span>
-            </label>
-            <label className="ol-check">
-              <input
-                type="checkbox"
-                checked={!showSide}
+                checked={showSide}
                 onChange={onToggleSide}
               />
-              <span>Hide indicators sidebar</span>
+              <span>Show indicators drawer</span>
             </label>
             <label className="ol-check">
               <input

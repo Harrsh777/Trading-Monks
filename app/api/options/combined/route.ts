@@ -85,6 +85,17 @@ export async function GET(request: Request) {
 
       const rangeStart = fromDate || normalizedDate;
       const rangeEnd = toDate || normalizedDate;
+      const isMultiDayRange = Boolean(fromDate && toDate && toDate > fromDate);
+
+      // In "To Expiry" multi-day mode, Supabase often holds only 1-2 partial rolling days
+      // for a given strike (e.g. Dhan rolling ATM rows). Check if Supabase actually covers
+      // the requested range end; if not, fetch the full continuous contract from Upstox live.
+      const ceLastDate = ceCandles.length > 0 ? ceCandles[ceCandles.length - 1].tradeDate || '' : '';
+      const peLastDate = peCandles.length > 0 ? peCandles[peCandles.length - 1].tradeDate || '' : '';
+      const needsCeUpstox =
+        ceCandles.length === 0 || (isMultiDayRange && Boolean(toDate) && ceLastDate < (toDate as string));
+      const needsPeUpstox =
+        peCandles.length === 0 || (isMultiDayRange && Boolean(toDate) && peLastDate < (toDate as string));
 
       const niftyPromise =
         isUpstoxOnDemandConfigured() && rangeStart && rangeEnd && underlying === 'NIFTY'
@@ -94,7 +105,10 @@ export async function GET(request: Request) {
               toDate: rangeEnd,
             })
               .then((r) => r.bars)
-              .catch(() => [])
+              .catch((err) => {
+                console.warn('NIFTY spot fetch failed:', err instanceof Error ? err.message : err);
+                return [];
+              })
           : Promise.resolve([]);
 
       if (
@@ -103,7 +117,7 @@ export async function GET(request: Request) {
         rangeEnd &&
         expiryDate &&
         expiryDate >= rangeStart &&
-        (ceCandles.length === 0 || peCandles.length === 0)
+        (needsCeUpstox || needsPeUpstox)
       ) {
         if (resolvedCeNum === undefined || resolvedPeNum === undefined) {
           const spot = await getUpstoxNiftySpotClose(rangeStart).catch(() => null);
@@ -119,7 +133,7 @@ export async function GET(request: Request) {
         }
 
         const [ceLive, peLive] = await Promise.all([
-          ceCandles.length === 0 && resolvedCeNum !== undefined
+          needsCeUpstox && resolvedCeNum !== undefined
             ? fetchUpstoxOptionOnDemand({
                 expiryDate,
                 strikePrice: resolvedCeNum,
@@ -132,7 +146,7 @@ export async function GET(request: Request) {
                 return null;
               })
             : Promise.resolve(null),
-          peCandles.length === 0 && resolvedPeNum !== undefined
+          needsPeUpstox && resolvedPeNum !== undefined
             ? fetchUpstoxOptionOnDemand({
                 expiryDate,
                 strikePrice: resolvedPeNum,
@@ -146,11 +160,11 @@ export async function GET(request: Request) {
               })
             : Promise.resolve(null),
         ]);
-        if (ceLive && ceLive.bars.length > 0) {
+        if (ceLive && ceLive.bars.length > ceCandles.length) {
           ceCandles = ceLive.bars;
           fetchedLiveFromUpstox = true;
         }
-        if (peLive && peLive.bars.length > 0) {
+        if (peLive && peLive.bars.length > peCandles.length) {
           peCandles = peLive.bars;
           fetchedLiveFromUpstox = true;
         }

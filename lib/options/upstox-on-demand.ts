@@ -350,9 +350,10 @@ export async function fetchUpstoxNiftyIntraday(params: {
     return { bars: hot.bars, source: 'hot_cache', latencyMs: Date.now() - startMs };
   }
 
-  const interval = toUpstoxInterval(params.timeframe);
+  // Upstox v2 /historical-candle only supports '1minute' and '30minute' (NOT '5minute' / '15minute').
+  // Fetch 1minute bars and resample cleanly into 5m / 15m IST-aligned candles.
   const res = await fetch(
-    `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(NIFTY_KEY)}/${interval}/${effectiveToDate}/${params.date}`,
+    `https://api.upstox.com/v2/historical-candle/${encodeURIComponent(NIFTY_KEY)}/1minute/${effectiveToDate}/${params.date}`,
     {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(12000),
@@ -368,7 +369,7 @@ export async function fetchUpstoxNiftyIntraday(params: {
   };
   const raw = json?.data?.candles || [];
 
-  const bars: ExtendedOHLCBar[] = raw
+  const bars1m: ExtendedOHLCBar[] = raw
     .map((bar) => {
       const ts = Math.floor(Date.parse(bar[0]) / 1000);
       const tradeDate = new Date((ts + 19800) * 1000).toISOString().slice(0, 10);
@@ -387,6 +388,30 @@ export async function fetchUpstoxNiftyIntraday(params: {
     })
     .filter((b) => b.tradeDate >= params.date && b.tradeDate <= effectiveToDate)
     .sort((a, b) => a.timestamp - b.timestamp);
+
+  const bucketSec = params.timeframe === '1m' ? 60 : params.timeframe === '15m' ? 900 : 300;
+  let bars: ExtendedOHLCBar[];
+  if (bucketSec === 60) {
+    bars = bars1m;
+  } else {
+    const grouped = new Map<number, ExtendedOHLCBar>();
+    for (const b of bars1m) {
+      const istTs = b.timestamp + 19800;
+      const bucketTs = Math.floor(istTs / bucketSec) * bucketSec - 19800;
+      const existing = grouped.get(bucketTs);
+      if (!existing) {
+        grouped.set(bucketTs, { ...b, timestamp: bucketTs });
+      } else {
+        existing.high = Math.max(existing.high, b.high);
+        existing.low = Math.min(existing.low, b.low);
+        existing.close = b.close;
+        existing.spot = b.close;
+        existing.volume += b.volume;
+        existing.oi = b.oi;
+      }
+    }
+    bars = Array.from(grouped.values()).sort((a, b) => a.timestamp - b.timestamp);
+  }
 
   hotCandleCache.set(cacheKey, { ts: Date.now(), bars });
   return { bars, source: 'upstox_live', latencyMs: Date.now() - startMs };

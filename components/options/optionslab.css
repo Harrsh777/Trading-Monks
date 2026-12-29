@@ -28,7 +28,7 @@
   --ol-r: 5px;
 
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   width: 100%;
   background: var(--ol-bg);
@@ -42,7 +42,7 @@
 }
 
 .ol-root.slim {
-  grid-template-columns: 60px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ol-root * {
@@ -481,16 +481,16 @@
 .ol-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 12px;
+  gap: 8px 10px;
   align-items: end;
-  padding: 10px 16px 12px;
+  padding: 8px 14px 10px;
   border-bottom: 1px solid var(--ol-line);
   background: var(--ol-bg);
 }
 
 .ol-work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 296px;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -505,6 +505,7 @@
   flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
+  padding-bottom: 56px;
 }
 
 .ol-pnl {
@@ -517,48 +518,58 @@
 .ol-pnl-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 42px;
-  padding: 0 10px 0 16px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 40px;
+  padding: 6px 10px 6px 14px;
   flex: none;
 }
 
 .ol-pnl-header h2 {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ol-ink);
   margin: 0;
   display: flex;
   align-items: baseline;
   gap: 8px;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .ol-pnl-header h2 span {
   color: var(--ol-ink-2);
   font-weight: 400;
-  font-size: 13px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ol-tools {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: none;
 }
 
 .ol-tools-sep {
   width: 1px;
   height: 16px;
   background: var(--ol-line-strong);
-  margin: 0 6px;
+  margin: 0 3px;
 }
 
 .ol-calc {
   display: flex;
-  gap: 6px 16px;
+  gap: 4px 14px;
   flex-wrap: wrap;
-  padding: 0 16px 9px;
-  font-size: 12px;
+  padding: 0 14px 7px;
+  font-size: 11.5px;
   color: var(--ol-ink-3);
   border-bottom: 1px solid var(--ol-line);
 }
@@ -1052,7 +1063,7 @@
 /* Responsive */
 @media (max-width: 1120px) {
   .ol-work {
-    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .ol-legs {
     grid-template-columns: 1fr;
@@ -1085,33 +1096,9 @@
   .ol-root,
   .ol-root.slim {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) 54px;
+    grid-template-rows: minmax(0, 1fr);
     height: auto;
     min-height: 100vh;
-  }
-  .ol-rail {
-    grid-row: 2;
-    flex-direction: row;
-    border-right: 0;
-    border-top: 1px solid var(--ol-line);
-    padding: 0;
-  }
-  .ol-brand,
-  .ol-rail-foot,
-  .ol-nav span {
-    display: none;
-  }
-  .ol-nav {
-    display: flex;
-    flex: 1;
-    margin: 0;
-    justify-content: space-around;
-    align-items: center;
-  }
-  .ol-nav button,
-  .ol-nav a {
-    justify-content: center;
-    padding: 0;
   }
   .ol-main {
     grid-row: 1;
@@ -1119,10 +1106,6 @@
   .ol-work {
     display: block;
     overflow: auto;
-  }
-  .ol-side {
-    border-left: 0;
-    border-top: 1px solid var(--ol-line);
   }
 }
 
@@ -1363,4 +1346,115 @@
 .ol-ws-footer {
   padding: 12px 18px 16px;
   border-top: 1px solid var(--ol-line);
+}
+
+/* =====================================================================
+   Floating Bottom-Right Indicators Button & Popover Drawer
+   ===================================================================== */
+
+.ol-fab-indicators {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 52;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--ol-line-strong);
+  background: rgba(25, 30, 37, 0.94);
+  backdrop-filter: blur(8px);
+  color: var(--ol-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: background 0.14s, border-color 0.14s, transform 0.14s;
+}
+
+.ol-fab-indicators:hover {
+  background: var(--ol-hover);
+  border-color: #4f5c6d;
+  transform: translateY(-1px);
+}
+
+.ol-fab-indicators[aria-expanded="true"] {
+  background: var(--ol-ivory);
+  border-color: var(--ol-ivory);
+  color: var(--ol-on-ivory);
+}
+
+.ol-fab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(214, 181, 116, 0.2);
+  color: #f1dca8;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.ol-fab-indicators[aria-expanded="true"] .ol-fab-count {
+  background: rgba(23, 27, 32, 0.15);
+  color: var(--ol-on-ivory);
+}
+
+.ol-ind-popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  background: transparent;
+}
+
+.ol-ind-popover {
+  position: fixed;
+  right: 16px;
+  bottom: 60px;
+  z-index: 51;
+  width: min(328px, calc(100vw - 32px));
+  max-height: min(72vh, 600px);
+  border: 1px solid var(--ol-line-strong);
+  border-radius: 10px;
+  background: var(--ol-panel);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ol-ind-popover .ol-side {
+  border-left: 0;
+  max-height: min(72vh, 600px);
+  overflow-y: auto;
+  width: 100%;
+}
+
+.ol-hub-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: var(--ol-r);
+  border: 1px solid var(--ol-line);
+  background: var(--ol-panel);
+  color: var(--ol-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.ol-hub-back:hover {
+  background: var(--ol-hover);
+  border-color: var(--ol-line-strong);
+  color: var(--ol-ink);
 }

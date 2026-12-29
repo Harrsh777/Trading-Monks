@@ -220,7 +220,12 @@ export async function getSupabaseOptionCandles(params: {
     const commonFx = [
       ...baseFilters,
       `relative_strike=eq.${encodeURIComponent(fxKey)}`,
-      ...(params.date ? [`trade_date=eq.${encodeURIComponent(params.date)}`] : []),
+      ...(params.date
+        ? [`trade_date=eq.${encodeURIComponent(params.date)}`]
+        : [
+            ...(params.fromDate ? [`trade_date=gte.${encodeURIComponent(params.fromDate)}`] : []),
+            ...(params.toDate ? [`trade_date=lte.${encodeURIComponent(params.toDate)}`] : []),
+          ]),
     ];
     let matchedExactExpiry = false;
     if (params.expiryDate) {

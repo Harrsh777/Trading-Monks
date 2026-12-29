@@ -143,7 +143,7 @@ const VIEW_TITLES: Record<ActiveView, string> = {
 export default function OptionsWorkbench() {
   const [view, setView] = useState<ActiveView>('studio');
   const [slim, setSlim] = useState(false);
-  const [showSide, setShowSide] = useState(true);
+  const [showSide, setShowSide] = useState(false);
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceConfig>(DEFAULT_WORKSPACE);
   const [viewportH, setViewportH] = useState<number>(860);
@@ -583,78 +583,8 @@ export default function OptionsWorkbench() {
   const latestDate = meta?.dates?.length ? meta.dates[meta.dates.length - 1] : '—';
 
   return (
-    <div className={`ol-root ${slim ? 'slim' : ''}`}>
-      {/* Left Navigation Rail */}
-      <aside className="ol-rail">
-        <div className="ol-brand">
-          <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
-            <path d="M2 5c5 0 6 6 10 6h8" stroke="#7ea9e6" strokeWidth="2" />
-            <path d="M2 17c5 0 6-6 10-6h8" stroke="#c99ade" strokeWidth="2" />
-            <path d="M12 11h8" stroke="#ece8df" strokeWidth="2.6" />
-          </svg>
-          <span>OptionsLab</span>
-        </div>
-
-        <nav className="ol-nav" aria-label="Main navigation">
-          <button
-            type="button"
-            aria-current={view === 'overview' ? 'page' : undefined}
-            onClick={() => setView('overview')}
-          >
-            <LayoutDashboard size={16} strokeWidth={1.5} />
-            <span>Overview</span>
-          </button>
-          <button
-            type="button"
-            aria-current={view === 'historical' ? 'page' : undefined}
-            onClick={() => setView('historical')}
-          >
-            <Table2 size={16} strokeWidth={1.5} />
-            <span>Historical data</span>
-          </button>
-          <button
-            type="button"
-            aria-current={view === 'studio' ? 'page' : undefined}
-            onClick={() => setView('studio')}
-          >
-            <TrendingUp size={16} strokeWidth={1.5} />
-            <span>Backtesting studio</span>
-          </button>
-          <button
-            type="button"
-            aria-current={view === 'settings' ? 'page' : undefined}
-            onClick={() => setView('settings')}
-          >
-            <Settings2 size={16} strokeWidth={1.5} />
-            <span>Data &amp; settings</span>
-          </button>
-          <Link href="/backtest" style={{ marginTop: 8, opacity: 0.78 }}>
-            <ArrowLeft size={16} strokeWidth={1.5} />
-            <span>Backtest hub</span>
-          </Link>
-        </nav>
-
-        <div className="ol-rail-foot">
-          <p className="ol-notice">
-            <b>{meta?.providerMode === 'external-api' ? 'External API' : 'Demo chain'}</b>
-            {meta?.providerMode === 'external-api'
-              ? 'Connected to your configured market data endpoint.'
-              : 'Synthetic NIFTY option prices stored in SQLite. Ready for your live API.'}
-          </p>
-          <button
-            type="button"
-            className="ol-ico"
-            onClick={() => setSlim((s) => !s)}
-            aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={slim ? 'Expand sidebar' : 'Collapse sidebar'}
-            style={{ marginLeft: 6 }}
-          >
-            <PanelLeft size={16} strokeWidth={1.5} />
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
+    <div className="ol-root">
+      {/* Main Content Area (full-width backtesting studio, no left sidebar) */}
       <div className="ol-main">
 
         {/* Empty State (before first seed) */}
@@ -696,6 +626,10 @@ export default function OptionsWorkbench() {
             {workspace.compactTopBar ? (
               <div className="ol-compact-bar" role="group" aria-label="Compact workspace summary">
                 <div className="ol-compact-summary">
+                  <Link href="/backtest" className="ol-hub-back" style={{ height: 24, fontSize: 11, padding: '0 7px' }}>
+                    <ArrowLeft size={12} />
+                    <span>Backtest</span>
+                  </Link>
                   <strong>{underlying}</strong>
                   <span>{selectedDate}</span>
                   <span>·</span>
@@ -737,11 +671,7 @@ export default function OptionsWorkbench() {
                     type="button"
                     className="ol-btn"
                     style={{ height: 26, fontSize: 11, padding: '0 8px' }}
-                    onClick={() => {
-                      setSlim(false);
-                      setShowSide(true);
-                      updateWorkspace({ compactTopBar: false });
-                    }}
+                    onClick={() => updateWorkspace({ compactTopBar: false })}
                     title="Exit full screen view"
                   >
                     <Minimize2 size={12} />
@@ -751,24 +681,10 @@ export default function OptionsWorkbench() {
               </div>
             ) : (
             <div className="ol-bar" role="group" aria-label="Workspace controls">
-              <label className="ol-field" style={{ width: 104 }}>
-                <span>Underlying</span>
-                <select
-                  className="ol-select"
-                  value={underlying}
-                  onChange={(e) => {
-                    setUnderlying(e.target.value);
-                    fetchMeta({ underlying: e.target.value });
-                  }}
-                >
-                  {(meta?.underlyings || ['NIFTY']).map((u) => (
-                    <option key={u} value={u}>
-                      {u}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
+              <Link href="/backtest" className="ol-hub-back" title="Back to /backtest hub">
+                <ArrowLeft size={13} />
+                <span>Backtest</span>
+              </Link>
               <div className="ol-field" style={{ width: 'auto' }}>
                 <span>Session</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -1016,16 +932,6 @@ export default function OptionsWorkbench() {
                 <button
                   type="button"
                   className="ol-btn"
-                  style={{ padding: '0 8px' }}
-                  aria-pressed={linkStrikes}
-                  onClick={() => setLinkStrikes((l) => !l)}
-                  title="Step both CE and PE strikes together"
-                >
-                  <Link2 size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="ol-btn"
                   onClick={setAtmStrikes}
                   title="Set both strikes to ATM"
                 >
@@ -1054,31 +960,22 @@ export default function OptionsWorkbench() {
                   type="button"
                   className="ol-btn"
                   onClick={() => {
-                    const isFull = slim && !showSide;
-                    if (isFull) {
-                      setSlim(false);
-                      setShowSide(true);
-                      updateWorkspace({ compactTopBar: false });
-                    } else {
-                      setSlim(true);
-                      setShowSide(false);
-                      updateWorkspace({ compactTopBar: true });
-                    }
+                    updateWorkspace({ compactTopBar: !workspace.compactTopBar });
                   }}
-                  aria-pressed={slim && !showSide}
-                  title={slim && !showSide ? 'Show sidebars and top bar' : 'Collapse sidebars and top bar for maximum chart view'}
+                  aria-pressed={workspace.compactTopBar}
+                  title={workspace.compactTopBar ? 'Show full top bar' : 'Minimize top bar for maximum chart view'}
                   style={{
                     padding: '0 10px',
                     fontSize: 11.5,
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 5,
-                    color: slim && !showSide ? '#f1dca8' : undefined,
-                    borderColor: slim && !showSide ? 'rgba(214,181,116,0.45)' : undefined,
+                    color: workspace.compactTopBar ? '#f1dca8' : undefined,
+                    borderColor: workspace.compactTopBar ? 'rgba(214,181,116,0.45)' : undefined,
                   }}
                 >
-                  {slim && !showSide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                  <span>{slim && !showSide ? 'Exit' : 'Full screen'}</span>
+                  {workspace.compactTopBar ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                  <span>{workspace.compactTopBar ? 'Exit' : 'Full screen'}</span>
                 </button>
               </div>
             </div>
@@ -1134,8 +1031,8 @@ export default function OptionsWorkbench() {
                 </div>
               )}
 
-            {/* Main Studio Workspace */}
-            <div className={`ol-work ${showSide ? '' : 'noside'}`}>
+            {/* Main Studio Workspace (100% width for charts) */}
+            <div className="ol-work noside">
               <div className="ol-canvas-col">
                 {(() => {
                   const hoverVal = workspace.syncCrosshair ? sharedHoverTime : undefined;
@@ -1304,25 +1201,11 @@ export default function OptionsWorkbench() {
                             className="ol-ico"
                             aria-pressed={focusCombined}
                             onClick={() => {
-                              const next = !focusCombined;
-                              setFocusCombined(next);
-                              if (next) setShowSide(false);
-                              else setShowSide(true);
+                              setFocusCombined((next) => !next);
                             }}
-                            title="Expand primary row"
+                            title={focusCombined ? 'Restore split view' : 'Expand primary row'}
                           >
-                            <Maximize2 size={14} strokeWidth={1.6} />
-                          </button>
-                          <span className="ol-tools-sep" />
-                          <button
-                            type="button"
-                            className="ol-btn quiet"
-                            style={{ height: 28, padding: '0 9px', fontSize: 12 }}
-                            aria-expanded={showSide}
-                            onClick={() => setShowSide((s) => !s)}
-                          >
-                            <SlidersHorizontal size={14} strokeWidth={1.6} />
-                            Indicators
+                            {focusCombined ? <Minimize2 size={14} strokeWidth={1.6} /> : <Maximize2 size={14} strokeWidth={1.6} />}
                           </button>
                         </div>
                       </header>
@@ -1694,12 +1577,39 @@ export default function OptionsWorkbench() {
                   );
                 })()}
               </div>
-
-              {/* Right Indicator Panel */}
-              {showSide && (
-                <IndicatorPanel indicators={indicators} onChange={setIndicators} />
-              )}
             </div>
+
+            {/* Floating Bottom-Right Indicators Popover & Trigger Button */}
+            {showSide && (
+              <>
+                <div
+                  className="ol-ind-popover-backdrop"
+                  onClick={() => setShowSide(false)}
+                  aria-hidden="true"
+                />
+                <div className="ol-ind-popover" role="dialog" aria-label="Indicators">
+                  <IndicatorPanel
+                    indicators={indicators}
+                    onChange={setIndicators}
+                    onClose={() => setShowSide(false)}
+                  />
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              className="ol-fab-indicators"
+              aria-expanded={showSide}
+              aria-label="Toggle indicators panel"
+              onClick={() => setShowSide((s) => !s)}
+            >
+              <SlidersHorizontal size={14} strokeWidth={1.7} />
+              <span>Indicators</span>
+              <span className="ol-fab-count">
+                {indicators.filter((i) => i.visible).length}
+              </span>
+            </button>
 
             {/* Slide-over Customizable Workspace Drawer */}
             {showCustomizer && (

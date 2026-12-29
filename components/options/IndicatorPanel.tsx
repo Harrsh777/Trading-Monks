@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { validateFormula } from '@/lib/options/custom-formula';
 import type {
   IndicatorConfig,
@@ -13,6 +13,7 @@ import type {
 interface IndicatorPanelProps {
   indicators: IndicatorConfig[];
   onChange: (next: IndicatorConfig[]) => void;
+  onClose?: () => void;
 }
 
 /** Exact OptionsLab indicator hue palette */
@@ -238,7 +239,7 @@ function getTargetsLabel(targets?: IndicatorTarget[]): string {
   return t.map((k) => (k === 'comb' ? 'Combined' : k.toUpperCase())).join(', ');
 }
 
-export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelProps) {
+export default function IndicatorPanel({ indicators, onChange, onClose }: IndicatorPanelProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -734,7 +735,7 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
     <aside className="ol-side" aria-label="Indicators">
       <div className="ol-side-header">
         <h2>Indicators</h2>
-        <div style={{ position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, position: 'relative' }}>
           <button
             type="button"
             className="ol-btn quiet"
@@ -745,6 +746,17 @@ export default function IndicatorPanel({ indicators, onChange }: IndicatorPanelP
             <Plus size={14} strokeWidth={1.6} />
             Add
           </button>
+          {onClose && (
+            <button
+              type="button"
+              className="ol-ico"
+              onClick={onClose}
+              aria-label="Close indicators"
+              title="Close"
+            >
+              <X size={15} strokeWidth={1.6} />
+            </button>
+          )}
 
           {menuOpen && (
             <div
